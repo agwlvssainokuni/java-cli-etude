@@ -636,4 +636,28 @@ class ArgumentSpecTest {
         assertThatThrownBy(() -> ArgumentSpec.builder().dryRun("a").dryRun("b"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("引数名が重複しています: dry-run");
     }
+
+    @Test
+    void rejectsNullWithNullPointerException() {
+        assertThatThrownBy(() -> new Argument<>(null, ArgumentType.STRING, true, null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("name");
+        assertThatThrownBy(() -> new Argument<String>("a", null, true, null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("type");
+        assertThatThrownBy(() -> new Argument<>("a", ArgumentType.STRING, true, null, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("description");
+        assertThatThrownBy(() -> Argument.optional("a", ArgumentType.STRING, (String) null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("defaultValue");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("a", (String) null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("defaultValue");
+        assertThatThrownBy(() -> ArgumentType.of(null, raw -> raw))
+                .isInstanceOf(NullPointerException.class).hasMessage("displayName");
+        assertThatThrownBy(() -> ArgumentType.<String>of("x", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("parser");
+        assertThatThrownBy(() -> ArgumentType.of("x", raw -> raw, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("formatter");
+        assertThatThrownBy(() -> new ArgumentConstraint<String>(null, v -> true))
+                .isInstanceOf(NullPointerException.class).hasMessage("description");
+        assertThatThrownBy(() -> new ArgumentConstraint<String>("d", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("test");
+    }
 }

@@ -56,6 +56,16 @@ public class ShutdownProbeApplication {
         };
     }
 
+    /** 割り込まれたら、InterruptedException をそのまま投げて終わる（ありがちな書き方）。 */
+    @Bean("ThrowOnCancel")
+    SubCommand throwOnCancel() {
+        return _ -> {
+            System.out.println("待機を始めます");
+            Thread.sleep(60_000);
+            return ExitStatus.NORMAL;
+        };
+    }
+
     /** Error を投げる（中断の受け取りの仕掛けが、Error のあとに残らないことの確認用）。 */
     @Bean("ThrowError")
     SubCommand throwError() {

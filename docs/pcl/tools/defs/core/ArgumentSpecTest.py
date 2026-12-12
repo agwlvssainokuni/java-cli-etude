@@ -37,6 +37,7 @@ IN-2.4.8 省略時の値が制約に合わない
 IN-2.4.9 制約を付けられない（引数を加える前、型が違う）
 IN-2.4.10 予約した名前 `dry-run` を `dryRun` 以外で定義
 IN-2.4.11 リストの型を要素にする（`listOf(listOf(...))`）
+IN-2.4.12 `null` を渡す（定義の名前・型・説明、省略時の値、型の表示名・関数、制約の説明・条件）
 IN-2.5 規則に合う名前（英字で始まり、英数字・`.`・`_`・`-` からなる）
 IN-2.6 秘密の値（`sensitive()`）
 IN-2.7 値の制約
@@ -138,6 +139,7 @@ OU-3.7 メッセージ：`sensitive()` の前に引数がない
 OU-3.8 メッセージ：省略時の値が条件に合わない（引数名・制約の説明）
 OU-3.9 メッセージ：制約を付けられない（メソッド名・引数名）
 OU-3.10 メッセージ：リストの型を要素にできない（型の名前）
+OU-3.11 `NullPointerException` になる（メッセージは引数名）
 OU-4 取り出しの誤り
 OU-4.1 `IllegalArgumentException` になる
 OU-4.2 `IllegalStateException` になる（値がない）
@@ -306,6 +308,10 @@ extra = [
     ("IN-1.2 IN-2.1 IN-4.10 IN-9.2 OU-2.1 OU-2.3", "`acceptsDryRun`（宣言なし・`dry-run=true`） — 未定義の引数（メッセージ全体）"),
     ("IN-1.2 IN-2.4.10 OU-3.1 OU-3.4", "`reservesDryRun`（`bool(\"dry-run\", ...)`） — 予約した名前は `dryRun(...)` 以外では定義できない"),
     ("IN-2.4.1 IN-9.1 OU-3.1 OU-3.3", "`reservesDryRun`（`dryRun` を 2 回） — 重複（メッセージ全体）"),
+    ("IN-1.1 IN-2.4.12 OU-3.11", "`rejectsNullWithNullPointerException`（`Argument` のコンストラクタ） — 名前・型・説明の `null` は、それぞれ `name`・`type`・`description`"),
+    ("IN-1.1 IN-1.2 IN-2.2 IN-2.4.12 OU-3.11", "`rejectsNullWithNullPointerException`（省略時の値） — `Argument.optional` とビルダーの `string(name, null, ...)` の `null` は `defaultValue`"),
+    ("IN-2.4.12 IN-3.10 OU-3.11", "`rejectsNullWithNullPointerException`（`ArgumentType.of`） — 表示名・変換の関数・書き方の関数の `null` は、それぞれ `displayName`・`parser`・`formatter`"),
+    ("IN-2.4.12 IN-2.7.3 OU-3.11", "`rejectsNullWithNullPointerException`（`ArgumentConstraint`） — 説明・条件の `null` は、それぞれ `description`・`test`"),
 ]
 mapping = []
 for n, (marks, text) in enumerate(extra, start=63):
@@ -393,7 +399,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。46 メソッドで 128 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
+- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。47 メソッドで 132 列です。`rejectsNullWithNullPointerException` は、`null` を渡す先の型ごとに 1 列にまとめています。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
 - 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63）、省略時の値ありの形と、その書き方（C64）、`optional()`（C65）、変換できない値（C66）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値を確かめていません。
 - 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C67〜C70 で確かめています。
 - 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C64 で、独自の型（書き方の関数なし・あり）を C73〜C76 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。

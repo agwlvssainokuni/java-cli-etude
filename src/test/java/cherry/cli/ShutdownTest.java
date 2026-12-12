@@ -130,6 +130,18 @@ class ShutdownTest {
     }
 
     @Test
+    void logsExceptionThrownByInterruptedSubcommand() throws IOException, InterruptedException {
+        Result result = runAndTerminate("throw-on-cancel");
+        assertThat(result.exitCode()).as(result.output()).isEqualTo(8);
+        // 中断のあとの例外は、失敗（ERROR）ではなく中断の例外（WARN）として記録し、中断として終わる
+        assertThat(result.output()).contains("WARN").contains("サブコマンドが中断で例外を投げました: throw-on-cancel")
+                .contains("java.lang.InterruptedException")
+                .contains("サブコマンドが中断されました: throw-on-cancel")
+                .containsPattern("サブコマンドを終了します: throw-on-cancel ERROR\\(8\\) \\d+\\.\\d{3}s")
+                .doesNotContain("サブコマンドが失敗しました");
+    }
+
+    @Test
     void leavesNoShutdownHookAfterError() throws IOException, InterruptedException {
         // Error で抜けても中断の受け取りの仕掛けを外すので、JVM の終了時に中断の扱いが動かない。
         // 残っていると、終了時にフックが待つ時間の上限（ここでは 60 秒）まで終わらないので、20 秒以内に終わることで確かめる

@@ -20,14 +20,15 @@ CLI の仕組み（このリポジトリのルートのビルド）のテスト�
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
 | 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 63 | 76 / 50 |
-| 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 128 | 89 / 55 |
+| 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 132 | 90 / 56 |
 | 使い方 | [UsagePrinterTest](UsagePrinterTest.md) | 使い方の出力 | 6 | 19 / 13 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 3 | 27 / 6 |
 | 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 11 / 3 |
 | 静的検査 | [PackageDependencyArchTest](PackageDependencyArchTest.md) | パッケージの依存の向き | 3 | 12 / 3 |
 | 利用側に配るルール | [CliArchRulesTest](CliArchRulesTest.md) | 仕組みの内部（実行の仕組み・設定）への依存の禁止 | 4 | 6 / 5 |
 | 利用側に配るテストの道具 | [CliTesterTest](CliTesterTest.md) | アプリケーションを起動し、終了コードと出力を取る | 8 | 9 / 10 |
-| 中断 | [ShutdownTest](ShutdownTest.md) | 中断（SIGTERM）を受け取ったときの動き（別の JVM） | 3 | 12 / 9 |
+| 中断 | [ShutdownTest](ShutdownTest.md) | 中断（SIGTERM）を受け取ったときの動き（別の JVM） | 4 | 13 / 10 |
+| 中断 | [CancellationTest](CancellationTest.md) | 中断の要求とサブコマンドの終わりの順序（同じ JVM） | 4 | 6 / 8 |
 
 事例（`examples/cli-sample`）のテストの PCL は、[事例の PCL の一覧](../../examples/cli-sample/docs/pcl/README.md)にあります。
 
