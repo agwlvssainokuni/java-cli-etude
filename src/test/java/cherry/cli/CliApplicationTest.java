@@ -119,6 +119,20 @@ class CliApplicationTest {
         String notCommand() {
             return "x";
         }
+
+        /** Error（Exception でない Throwable）を投げる。 */
+        @Bean("ThrowError")
+        SubCommand throwError() {
+            return _ -> {
+                throw new AssertionError("致命的な誤り");
+            };
+        }
+
+        /** SubCommand だが、Bean 名が PascalCase でない（サブコマンド名に変換できない）。 */
+        @Bean("badName")
+        SubCommand badName() {
+            return _ -> ExitStatus.NORMAL;
+        }
     }
 
     /** ファイル領域の設定（一時ディレクトリを基底ディレクトリにし、count-lines の領域を置く）を付けて実行する。 */
@@ -422,6 +436,36 @@ class CliApplicationTest {
         assertThat(result.exitCode()).isEqualTo(8);
         assertThat(result.all()).contains("共用領域 exchange の使用は許可されていません（機能ID: share）");
         assertThat(baseDir.resolve("shared/exchange/a.txt")).doesNotExist();
+    }
+
+    @Test
+    void returnsErrorOnErrorThrown(CapturedOutput output) {
+        Result result = capture(output, "throw-error");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("致命的な誤り");
+    }
+
+    @Test
+    void excludesSubCommandBeanWithNonPascalCaseName(CapturedOutput output) {
+        // Bean 名 badName はサブコマンド名に変換できないので、一覧に出ない
+        Result none = capture(output);
+        assertThat(none.exitCode()).isEqualTo(8);
+        assertThat(none.err()).contains("count-lines").doesNotContain("bad").doesNotContain("Bad");
+
+        // bad-name の Bean 名は BadName なので、badName には届かない
+        for (String name : List.of("bad-name", "badName", "badname")) {
+            Result unknown = capture(output, name);
+            assertThat(unknown.exitCode()).as(name).isEqualTo(8);
+            assertThat(unknown.err()).as(name).contains("不明なサブコマンドです: " + name);
+        }
+    }
+
+    @Test
+    void helloReturnsErrorOnNonPositiveTimes(CapturedOutput output) {
+        Result result = capture(output, "hello", "times=0");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.err()).contains("times は 1 以上にしてください: 0");
+        assertThat(result.out()).doesNotContain("Hello,").contains("サブコマンドを終了します: hello ERROR(8)");
     }
 
     private static String[] concat(String[] head, String... tail) {

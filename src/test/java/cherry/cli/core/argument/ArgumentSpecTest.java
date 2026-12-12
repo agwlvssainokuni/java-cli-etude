@@ -372,4 +372,11 @@ class ArgumentSpecTest {
         assertThat(custom.parse(List.of("port=8080")).get(port)).isEqualTo(8080);
         assertThatThrownBy(() -> custom.parse(List.of("port=0"))).hasMessageContaining("ポート番号");
     }
+
+    @Test
+    void typeNamedGetterWithoutValueFails() throws ArgumentException {
+        Arguments args = ArgumentSpec.builder().string("output", "出力").optional().build().parse(List.of());
+        assertThatThrownBy(() -> args.getString("output"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("引数に値がありません: output");
+    }
 }
