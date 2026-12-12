@@ -33,6 +33,16 @@ import org.springframework.context.annotation.Import;
  */
 class CliLauncherTest extends CliTestSupport {
 
+    /** ファイル領域の設定（一時ディレクトリを基底ディレクトリにする）を付けた引数。 */
+    String[] withBaseDirectory(String... args) {
+        return concat(new String[] {"--cli.file-space.base-directory=" + baseDir}, args);
+    }
+
+    /** {@link #cliWithoutFileSpace()} で実行し、その実行の終了コードと出力を取る。 */
+    static CliResult captureWithoutFileSpace(String... args) {
+        return cliWithoutFileSpace().run(args);
+    }
+
     /** テスト用のサブコマンドを取り込んだアプリケーション（構成クラス 1 つで起動する形の確認に使う）。 */
     @SpringBootConfiguration
     @EnableAutoConfiguration

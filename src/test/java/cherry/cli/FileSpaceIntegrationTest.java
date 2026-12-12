@@ -23,11 +23,29 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** ファイル領域：窓口の開閉と一時領域、機能ID 領域・実行領域・共用領域と許可ルールの設定。 */
 class FileSpaceIntegrationTest extends CliTestSupport {
+
+    /** 一時領域のルート（既定のサブパス temp）の中にある、払い出された一時領域。 */
+    List<Path> tempSpaces() throws IOException {
+        try (Stream<Path> children = Files.list(baseDir.resolve("temp"))) {
+            return children.toList();
+        }
+    }
+
+    /** 共用領域 exchange（share が使える）と、機能ID share・other の領域を置く設定。 */
+    static String[] sharedSpaceConfig(String functionId, String... more) {
+        return concat(new String[] {
+            "--cli.file-space.spaces.share=functions/share",
+            "--cli.file-space.spaces.other=functions/other",
+            "--cli.file-space.shared-spaces.exchange.sub-path=shared/exchange",
+            "--cli.file-space.shared-spaces.exchange.function-ids[0]=" + functionId,
+        }, more);
+    }
 
     @Test
     void closesFileSpaceManagerAfterSubcommand() throws IOException {

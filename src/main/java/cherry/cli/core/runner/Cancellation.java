@@ -18,6 +18,7 @@ package cherry.cli.core.runner;
 
 import cherry.cli.core.ExitStatus;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
@@ -44,17 +45,17 @@ final class Cancellation {
     }
 
     /**
-     * 中断を要求する。サブコマンドがまだ終わっていなければ、実行するスレッドに割り込む。
+     * 中断を要求する。サブコマンドがまだ終わっていなければ、要求を記録し、実行するスレッドに割り込む。
      *
-     * @return サブコマンドがまだ終わっていなければ {@code true}（終わるのを待つ）。既に終わっていれば {@code false}
+     * @return サブコマンドが既に終わっていれば、その終了状態（要求はしない）。まだ終わっていなければ空（要求した。終わるのを待つ）
      */
-    synchronized boolean request() {
+    synchronized Optional<ExitStatus> request() {
         if (status != null) {
-            return false;
+            return Optional.of(status);
         }
         requested = true;
         worker.interrupt();
-        return true;
+        return Optional.empty();
     }
 
     /**
@@ -74,15 +75,6 @@ final class Cancellation {
     synchronized void finish(ExitStatus exitStatus) {
         status = exitStatus;
         finished.countDown();
-    }
-
-    /**
-     * サブコマンドの終了状態を返す。
-     *
-     * @return 終了状態。まだ終わっていなければ空（{@code null}）
-     */
-    synchronized @Nullable ExitStatus status() {
-        return status;
     }
 
     /**

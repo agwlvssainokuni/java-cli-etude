@@ -18,6 +18,7 @@ package cherry.cli.core.runner;
 
 import cherry.cli.core.ExitStatus;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.IntConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -90,10 +91,10 @@ final class ShutdownGuard {
      * フックの本体：中断を受け取ったときの扱い。
      */
     void onShutdown() {
-        if (!cancellation.request()) {
+        Optional<ExitStatus> finished = cancellation.request();
+        if (finished.isPresent()) {
             // 中断より先にサブコマンドが終わっていた
-            ExitStatus status = cancellation.status();
-            halt.accept(status == null ? ExitStatus.ERROR.code() : status.code());
+            halt.accept(finished.get().code());
             return;
         }
         log.warn("中断を受け取りました。サブコマンドが終わるのを待ちます（上限 {}）: {}", gracePeriod, name);

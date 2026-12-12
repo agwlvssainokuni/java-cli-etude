@@ -22,12 +22,12 @@ IN-1.3 まだ終わっておらず、要求もない
 IN-2 待ち方
 IN-2.1 終わるのを、上限の時間まで待つ
 OU-1 中断の要求
-OU-1.1 要求する（`request()` が `true`、`isRequested()` が `true`）
+OU-1.1 要求する（`request()` が空を返し、`isRequested()` が `true`）
 OU-1.2 実行するスレッドに割り込む
-OU-1.3 要求しない（`request()` が `false`、`isRequested()` が `false`）。割り込まない
+OU-1.3 要求しない（`isRequested()` が `false`）。割り込まない
 OU-2 終わりの知らせ
 OU-2.1 終わるのを待つ側が、時間内に知らせを受ける（`awaitFinish` が `true`）
-OU-2.2 終了状態を取り出せる（`status()`）
+OU-2.2 終わったあとの要求は、その終了状態を返す（`request()`）
 OU-2.3 終わっていなければ、上限の時間で待つのをやめる（`awaitFinish` が `false`）。終了状態はない
 """)
 cols = cols_of("""

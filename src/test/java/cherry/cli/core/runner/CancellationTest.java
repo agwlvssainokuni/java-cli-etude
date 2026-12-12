@@ -45,7 +45,7 @@ class CancellationTest {
         Cancellation cancellation = new Cancellation(worker);
 
         // まだ終わっていないので要求し、実行するスレッドに割り込む
-        assertThat(cancellation.request()).isTrue();
+        assertThat(cancellation.request()).isEmpty();
         assertThat(cancellation.isRequested()).isTrue();
         worker.join(10_000);
         assertThat(interrupted).isTrue();
@@ -53,7 +53,8 @@ class CancellationTest {
         // 終わったら、待っている側に知らせ、終了状態を渡す
         cancellation.finish(ExitStatus.ERROR);
         assertThat(cancellation.awaitFinish(Duration.ofSeconds(1))).isTrue();
-        assertThat(cancellation.status()).isEqualTo(ExitStatus.ERROR);
+        // 終わったあとの要求は、その終了状態を返す
+        assertThat(cancellation.request()).hasValue(ExitStatus.ERROR);
     }
 
     @Test
@@ -62,9 +63,8 @@ class CancellationTest {
         cancellation.finish(ExitStatus.WARNING);
 
         // 先に終わっていたら要求しない（フックは、この終了状態で JVM を止める）
-        assertThat(cancellation.request()).isFalse();
+        assertThat(cancellation.request()).hasValue(ExitStatus.WARNING);
         assertThat(cancellation.isRequested()).isFalse();
-        assertThat(cancellation.status()).isEqualTo(ExitStatus.WARNING);
         assertThat(Thread.interrupted()).as("割り込まれていない").isFalse();
     }
 
@@ -72,7 +72,6 @@ class CancellationTest {
     void awaitFinishTimesOutWhileRunning() throws InterruptedException {
         Cancellation cancellation = new Cancellation(new Thread(() -> { }));
         assertThat(cancellation.isRequested()).isFalse();
-        assertThat(cancellation.status()).isNull();
         assertThat(cancellation.awaitFinish(Duration.ofMillis(50))).isFalse();
     }
 }

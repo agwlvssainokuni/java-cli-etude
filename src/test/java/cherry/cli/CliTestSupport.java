@@ -18,11 +18,7 @@ package cherry.cli;
 
 import cherry.cli.core.testing.CliResult;
 import cherry.cli.core.testing.CliTester;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -56,33 +52,6 @@ abstract class CliTestSupport {
     /** {@link #cli()} で実行し、終了コードを返す。 */
     int run(String... args) {
         return capture(args).exitCode();
-    }
-
-    /** {@link #cliWithoutFileSpace()} で実行し、その実行の終了コードと出力を取る。 */
-    static CliResult captureWithoutFileSpace(String... args) {
-        return cliWithoutFileSpace().run(args);
-    }
-
-    /** 一時領域のルート（既定のサブパス temp）の中にある、払い出された一時領域。 */
-    List<Path> tempSpaces() throws IOException {
-        try (Stream<Path> children = Files.list(baseDir.resolve("temp"))) {
-            return children.toList();
-        }
-    }
-
-    /** 共用領域 exchange（share が使える）と、機能ID share・other の領域を置く設定。 */
-    static String[] sharedSpaceConfig(String functionId, String... more) {
-        return concat(new String[] {
-            "--cli.file-space.spaces.share=functions/share",
-            "--cli.file-space.spaces.other=functions/other",
-            "--cli.file-space.shared-spaces.exchange.sub-path=shared/exchange",
-            "--cli.file-space.shared-spaces.exchange.function-ids[0]=" + functionId,
-        }, more);
-    }
-
-    /** ファイル領域の設定（一時ディレクトリを基底ディレクトリにする）を付けた引数。 */
-    String[] withBaseDirectory(String... args) {
-        return concat(new String[] {"--cli.file-space.base-directory=" + baseDir}, args);
     }
 
     static String[] concat(String[] head, String... tail) {
