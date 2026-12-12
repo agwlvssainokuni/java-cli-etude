@@ -16,11 +16,17 @@
 
 package cherry.cli.core;
 
+import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * サブコマンドが受け取る引数の仕様。{@link Argument} の並び。
@@ -73,11 +79,18 @@ public final class ArgumentSpec {
     /**
      * 仕様を組み立てるビルダーを返す。
      *
+     * <p>{@link Argument} の定数を加える（{@link Builder#add}）ほか、型名のメソッドで引数を定義できる。
+     * 型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意（省略時はその値）になる。
+     * 直後に {@link Builder#optional()} を呼ぶと、任意（省略時は値なし）になる。
+     * 型名のメソッドで定義した引数は、{@link Arguments#getString(String)} などの型名のゲッターで取り出す。
+     *
      * <pre>{@code
      * ArgumentSpec.builder()
-     *         .add(FILE)
-     *         .add(OUTPUT)
-     *         .add(ENCODING)
+     *         .string("file", "入力ファイル")                          // 必須
+     *         .string("output", "出力ファイル").optional()             // 任意・省略時は値なし
+     *         .charset("encoding", StandardCharsets.UTF_8, "文字コード") // 任意・省略時は UTF-8
+     *         .integer("limit", 100, "上限")
+     *         .add(DATE)                                             // Argument の定数
      *         .build();
      * }</pre>
      *
@@ -94,6 +107,16 @@ public final class ArgumentSpec {
      */
     public List<Argument<?>> arguments() {
         return List.copyOf(arguments.values());
+    }
+
+    /**
+     * 名前で引数の定義を返す。
+     *
+     * @param name 引数名
+     * @return 引数の定義。仕様にない名前なら空
+     */
+    public Optional<Argument<?>> argument(String name) {
+        return Optional.ofNullable(arguments.get(name));
     }
 
     /**
@@ -165,6 +188,7 @@ public final class ArgumentSpec {
     public static final class Builder {
 
         private final Map<String, Argument<?>> arguments = new LinkedHashMap<>();
+        private @Nullable Argument<?> last;
 
         private Builder() {
         }
@@ -180,7 +204,271 @@ public final class ArgumentSpec {
             if (arguments.putIfAbsent(argument.name(), argument) != null) {
                 throw new IllegalArgumentException("引数名が重複しています: " + argument.name());
             }
+            last = argument;
             return this;
+        }
+
+        /**
+         * 必須の引数を、型を指定して加える（独自の型に使う）。
+         *
+         * @param <T> 値の型
+         * @param name 引数名
+         * @param type 値の型
+         * @param description 説明
+         * @return このビルダー
+         */
+        public <T> Builder argument(String name, ArgumentType<T> type, String description) {
+            return add(Argument.required(name, type, description));
+        }
+
+        /**
+         * 任意の引数（省略時は {@code defaultValue}）を、型を指定して加える（独自の型に使う）。
+         *
+         * @param <T> 値の型
+         * @param name 引数名
+         * @param type 値の型
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public <T> Builder argument(String name, ArgumentType<T> type, T defaultValue, String description) {
+            return add(Argument.optional(name, type, defaultValue, description));
+        }
+
+        /**
+         * 直前に加えた必須の引数を、任意（省略時は値なし）にする。
+         *
+         * @return このビルダー
+         * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数が必須でない場合
+         */
+        public Builder optional() {
+            Argument<?> argument = last;
+            if (argument == null) {
+                throw new IllegalStateException("optional() の前に引数を加えてください");
+            }
+            if (!argument.required()) {
+                throw new IllegalStateException("必須の引数だけを optional() で任意にできます: " + argument.name());
+            }
+            Argument<?> optional = withoutRequired(argument);
+            arguments.put(optional.name(), optional);
+            last = optional;
+            return this;
+        }
+
+        private static <T> Argument<T> withoutRequired(Argument<T> argument) {
+            return Argument.optional(argument.name(), argument.type(), argument.description());
+        }
+
+        /**
+         * 文字列の必須の引数を加える（{@link ArgumentType.STRING}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder string(String name, String description) {
+            return argument(name, ArgumentType.STRING, description);
+        }
+
+        /**
+         * 文字列の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.STRING}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder string(String name, String defaultValue, String description) {
+            return argument(name, ArgumentType.STRING, defaultValue, description);
+        }
+
+        /**
+         * 整数（int）の必須の引数を加える（{@link ArgumentType.INTEGER}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder integer(String name, String description) {
+            return argument(name, ArgumentType.INTEGER, description);
+        }
+
+        /**
+         * 整数（int）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.INTEGER}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder integer(String name, Integer defaultValue, String description) {
+            return argument(name, ArgumentType.INTEGER, defaultValue, description);
+        }
+
+        /**
+         * 整数（long）の必須の引数を加える（{@link ArgumentType.LONG}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder longValue(String name, String description) {
+            return argument(name, ArgumentType.LONG, description);
+        }
+
+        /**
+         * 整数（long）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.LONG}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder longValue(String name, Long defaultValue, String description) {
+            return argument(name, ArgumentType.LONG, defaultValue, description);
+        }
+
+        /**
+         * 10 進数の必須の引数を加える（{@link ArgumentType.DECIMAL}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder decimal(String name, String description) {
+            return argument(name, ArgumentType.DECIMAL, description);
+        }
+
+        /**
+         * 10 進数の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DECIMAL}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder decimal(String name, BigDecimal defaultValue, String description) {
+            return argument(name, ArgumentType.DECIMAL, defaultValue, description);
+        }
+
+        /**
+         * 真偽値の必須の引数を加える（{@link ArgumentType.BOOLEAN}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder bool(String name, String description) {
+            return argument(name, ArgumentType.BOOLEAN, description);
+        }
+
+        /**
+         * 真偽値の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.BOOLEAN}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder bool(String name, Boolean defaultValue, String description) {
+            return argument(name, ArgumentType.BOOLEAN, defaultValue, description);
+        }
+
+        /**
+         * 日付の必須の引数を加える（{@link ArgumentType.DATE}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder date(String name, String description) {
+            return argument(name, ArgumentType.DATE, description);
+        }
+
+        /**
+         * 日付の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DATE}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder date(String name, LocalDate defaultValue, String description) {
+            return argument(name, ArgumentType.DATE, defaultValue, description);
+        }
+
+        /**
+         * 日時の必須の引数を加える（{@link ArgumentType.DATE_TIME}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder dateTime(String name, String description) {
+            return argument(name, ArgumentType.DATE_TIME, description);
+        }
+
+        /**
+         * 日時の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DATE_TIME}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder dateTime(String name, LocalDateTime defaultValue, String description) {
+            return argument(name, ArgumentType.DATE_TIME, defaultValue, description);
+        }
+
+        /**
+         * 文字コードの必須の引数を加える（{@link ArgumentType.CHARSET}）。
+         *
+         * @param name 引数名
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder charset(String name, String description) {
+            return argument(name, ArgumentType.CHARSET, description);
+        }
+
+        /**
+         * 文字コードの任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.CHARSET}）。
+         *
+         * @param name 引数名
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public Builder charset(String name, Charset defaultValue, String description) {
+            return argument(name, ArgumentType.CHARSET, defaultValue, description);
+        }
+
+        /**
+         * 列挙型の必須の引数を加える（{@link ArgumentType#enumOf}）。
+         *
+         * @param <E> 列挙型
+         * @param name 引数名
+         * @param enumType 列挙型のクラス
+         * @param description 説明
+         * @return このビルダー
+         */
+        public <E extends Enum<E>> Builder enumeration(String name, Class<E> enumType, String description) {
+            return argument(name, ArgumentType.enumOf(enumType), description);
+        }
+
+        /**
+         * 列挙型の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#enumOf}）。
+         *
+         * @param <E> 列挙型
+         * @param name 引数名
+         * @param enumType 列挙型のクラス
+         * @param defaultValue 省略時の値
+         * @param description 説明
+         * @return このビルダー
+         */
+        public <E extends Enum<E>> Builder enumeration(
+                String name, Class<E> enumType, E defaultValue, String description) {
+            return argument(name, ArgumentType.enumOf(enumType), defaultValue, description);
         }
 
         /**

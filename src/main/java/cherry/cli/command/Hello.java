@@ -16,23 +16,25 @@
 
 package cherry.cli.command;
 
-import cherry.cli.core.Argument;
 import cherry.cli.core.ArgumentSpec;
-import cherry.cli.core.ArgumentType;
 import cherry.cli.core.Arguments;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
 import org.springframework.stereotype.Component;
 
-/** サブコマンド {@code hello}：挨拶を標準出力に出す（ファイルを扱わない例）。 */
+/**
+ * サブコマンド {@code hello}：挨拶を標準出力に出す（ファイルを扱わない例）。
+ *
+ * <p>引数をビルダーの型名のメソッドで定義し、型名のゲッターで取り出す例でもある。
+ */
 @Component("Hello")
 public class Hello implements SubCommand {
 
-    static final Argument<String> NAME = Argument.optional("name", ArgumentType.STRING, "world", "挨拶する相手");
-    static final Argument<Integer> TIMES = Argument.optional("times", ArgumentType.INTEGER, 1, "繰り返す回数（1 以上）");
-
-    private static final ArgumentSpec SPEC = ArgumentSpec.of(NAME, TIMES);
+    private static final ArgumentSpec SPEC = ArgumentSpec.builder()
+            .string("name", "world", "挨拶する相手")
+            .integer("times", 1, "繰り返す回数（1 以上）")
+            .build();
 
     @Override
     public String description() {
@@ -47,13 +49,13 @@ public class Hello implements SubCommand {
     @Override
     public ExitStatus execute(CommandContext context) {
         Arguments args = context.arguments();
-        int times = args.get(TIMES);
+        int times = args.getInteger("times");
         if (times < 1) {
             System.err.println("times は 1 以上にしてください: " + times);
             return ExitStatus.ERROR;
         }
         for (int i = 0; i < times; i++) {
-            System.out.println("Hello, " + args.get(NAME) + "!");
+            System.out.println("Hello, " + args.getString("name") + "!");
         }
         return ExitStatus.NORMAL;
     }

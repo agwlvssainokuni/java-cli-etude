@@ -64,6 +64,36 @@ public class CountLines implements SubCommand {
 }
 ```
 
+型名のメソッドで定義し、名前で取り出すこともできます。省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
+
+```java
+ArgumentSpec.builder()
+        .string("file", "入力ファイル")                            // 必須
+        .string("output", "出力ファイル").optional()               // 任意・省略時は値なし
+        .charset("encoding", StandardCharsets.UTF_8, "文字コード")  // 任意・省略時は UTF-8
+        .integer("limit", 100, "上限")
+        .build();
+
+String file = args.getString("file");
+Optional<String> output = args.findString("output");
+int limit = args.getInteger("limit");
+```
+
+| 型 | Builder | 取り出し |
+|---|---|---|
+| `STRING` | `string` | `getString` / `findString` |
+| `INTEGER` | `integer` | `getInteger` / `findInteger` |
+| `LONG` | `longValue` | `getLong` / `findLong` |
+| `DECIMAL` | `decimal` | `getDecimal` / `findDecimal` |
+| `BOOLEAN` | `bool` | `getBoolean` / `findBoolean` |
+| `DATE` | `date` | `getDate` / `findDate` |
+| `DATE_TIME` | `dateTime` | `getDateTime` / `findDateTime` |
+| `CHARSET` | `charset` | `getCharset` / `findCharset` |
+| `enumOf(列挙型)` | `enumeration` | `getEnum` / `findEnum` |
+| 独自の型 | `argument(name, type, ...)` | `get(name, type)` / `find(name, type)` |
+
+定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
+
 - 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
 - 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。
 - ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は初回に開き、終了時に閉じます。

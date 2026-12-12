@@ -19,9 +19,11 @@ package cherry.cli.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -122,6 +124,74 @@ class ArgumentSpecTest {
         assertThat(ArgumentSpec.builder().build()).isSameAs(ArgumentSpec.none());
         assertThatThrownBy(() -> ArgumentSpec.builder().add(FILE).add(Argument.optional("file", ArgumentType.STRING, "")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("重複");
+    }
+
+    @Test
+    void buildsWithTypeNamedMethods() throws ArgumentException {
+        ArgumentSpec typed = ArgumentSpec.builder()
+                .string("file", "入力")
+                .string("output", "出力").optional()
+                .charset("encoding", StandardCharsets.UTF_8, "文字コード")
+                .integer("limit", 100, "上限")
+                .longValue("size", "サイズ").optional()
+                .decimal("rate", new BigDecimal("0.5"), "率")
+                .bool("force", false, "強制")
+                .date("date", "基準日").optional()
+                .dateTime("at", "時刻").optional()
+                .enumeration("mode", Mode.class, Mode.FULL, "モード")
+                .add(Argument.optional("extra", ArgumentType.STRING, "追加"))
+                .build();
+
+        assertThat(typed.arguments()).extracting(Argument::name)
+                .containsExactly("file", "output", "encoding", "limit", "size", "rate", "force", "date", "at", "mode",
+                        "extra");
+        assertThat(typed.argument("file").orElseThrow().required()).isTrue();
+        assertThat(typed.argument("output").orElseThrow().required()).isFalse();
+
+        Arguments args = typed.parse(List.of("file=in.txt", "size=10000000000", "date=2026-12-12",
+                "at=2026-12-12T09:30:00", "mode=dry-run", "force=true"));
+        assertThat(args.getString("file")).isEqualTo("in.txt");
+        assertThat(args.findString("output")).isEmpty();
+        assertThat(args.getCharset("encoding")).isEqualTo(StandardCharsets.UTF_8);
+        assertThat(args.getInteger("limit")).isEqualTo(100);
+        assertThat(args.getLong("size")).isEqualTo(10_000_000_000L);
+        assertThat(args.getDecimal("rate")).isEqualByComparingTo("0.5");
+        assertThat(args.getBoolean("force")).isTrue();
+        assertThat(args.getDate("date")).isEqualTo(LocalDate.of(2026, 12, 12));
+        assertThat(args.getDateTime("at")).isEqualTo(LocalDateTime.of(2026, 12, 12, 9, 30));
+        assertThat(args.getEnum("mode", Mode.class)).isEqualTo(Mode.DRY_RUN);
+        assertThat(args.findDate("date")).hasValue(LocalDate.of(2026, 12, 12));
+
+        assertThatThrownBy(() -> typed.parse(List.of())).hasMessageContaining("必須の引数がありません: file");
+    }
+
+    @Test
+    void rejectsTypeMismatchAndUnknownNameInGetters() throws ArgumentException {
+        Arguments args = ArgumentSpec.builder().string("file", "入力").integer("limit", 1, "上限").build()
+                .parse(List.of("file=a"));
+        assertThatThrownBy(() -> args.getInteger("file")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("引数 file の型は 文字列 です");
+        assertThatThrownBy(() -> args.getString("nothing")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("仕様にない名前");
+        assertThatThrownBy(() -> args.getEnum("limit", Mode.class)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(ArgumentType.enumOf(Mode.class)).isSameAs(ArgumentType.enumOf(Mode.class));
+    }
+
+    @Test
+    void rejectsMisplacedOptional() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().optional()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ArgumentSpec.builder().integer("limit", 1, "上限").optional())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("limit");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("a", "").optional().optional())
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void customTypeWithBuilder() throws ArgumentException {
+        ArgumentType<Integer> percent = ArgumentType.of("百分率", Integer::valueOf);
+        Arguments args = ArgumentSpec.builder().argument("p", percent, 50, "百分率").build().parse(List.of());
+        assertThat(args.get("p", percent)).isEqualTo(50);
+        assertThatThrownBy(() -> args.get("p", ArgumentType.INTEGER)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

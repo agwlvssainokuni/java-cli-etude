@@ -16,6 +16,10 @@
 
 package cherry.cli.core;
 
+import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,9 +50,7 @@ public final class Arguments {
         if (!spec.contains(argument)) {
             throw new IllegalArgumentException("引数の仕様にない定義です: " + argument.name());
         }
-        @SuppressWarnings("unchecked") // parse で argument.type() により変換した値なので、型は T
-        T value = (T) values.get(argument.name());
-        return Optional.ofNullable(value);
+        return value(argument.name());
     }
 
     /**
@@ -61,7 +63,251 @@ public final class Arguments {
      * @throws IllegalStateException 値がない場合
      */
     public <T> T get(Argument<T> argument) {
-        return find(argument).orElseThrow(() -> new IllegalStateException("引数に値がありません: " + argument.name()));
+        return find(argument).orElseThrow(() -> noValue(argument.name()));
+    }
+
+    /**
+     * 名前と型を指定して、引数の値を返す（独自の型に使う）。
+     *
+     * @param <T> 値の型
+     * @param name 引数名
+     * @param type 値の型（定義と同じインスタンス）
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public <T> Optional<T> find(String name, ArgumentType<T> type) {
+        Argument<?> argument = spec.argument(name)
+                .orElseThrow(() -> new IllegalArgumentException("引数の仕様にない名前です: " + name));
+        if (argument.type() != type) {
+            throw new IllegalArgumentException("引数 " + name + " の型は " + argument.type().displayName() + " です。"
+                    + type.displayName() + " としては取り出せません");
+        }
+        return value(name);
+    }
+
+    /**
+     * 名前と型を指定して、値がある引数の値を返す（独自の型に使う）。
+     *
+     * @param <T> 値の型
+     * @param name 引数名
+     * @param type 値の型（定義と同じインスタンス）
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public <T> T get(String name, ArgumentType<T> type) {
+        return find(name, type).orElseThrow(() -> noValue(name));
+    }
+
+    /**
+     * 文字列の引数の値を返す（{@link ArgumentType#STRING} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<String> findString(String name) {
+        return find(name, ArgumentType.STRING);
+    }
+
+    /**
+     * 値がある文字列の引数の値を返す（{@link ArgumentType#STRING} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public String getString(String name) {
+        return get(name, ArgumentType.STRING);
+    }
+
+    /**
+     * 整数（int）の引数の値を返す（{@link ArgumentType#INTEGER} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<Integer> findInteger(String name) {
+        return find(name, ArgumentType.INTEGER);
+    }
+
+    /**
+     * 値がある整数（int）の引数の値を返す（{@link ArgumentType#INTEGER} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public Integer getInteger(String name) {
+        return get(name, ArgumentType.INTEGER);
+    }
+
+    /**
+     * 整数（long）の引数の値を返す（{@link ArgumentType#LONG} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<Long> findLong(String name) {
+        return find(name, ArgumentType.LONG);
+    }
+
+    /**
+     * 値がある整数（long）の引数の値を返す（{@link ArgumentType#LONG} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public Long getLong(String name) {
+        return get(name, ArgumentType.LONG);
+    }
+
+    /**
+     * 10 進数の引数の値を返す（{@link ArgumentType#DECIMAL} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<BigDecimal> findDecimal(String name) {
+        return find(name, ArgumentType.DECIMAL);
+    }
+
+    /**
+     * 値がある10 進数の引数の値を返す（{@link ArgumentType#DECIMAL} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public BigDecimal getDecimal(String name) {
+        return get(name, ArgumentType.DECIMAL);
+    }
+
+    /**
+     * 真偽値の引数の値を返す（{@link ArgumentType#BOOLEAN} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<Boolean> findBoolean(String name) {
+        return find(name, ArgumentType.BOOLEAN);
+    }
+
+    /**
+     * 値がある真偽値の引数の値を返す（{@link ArgumentType#BOOLEAN} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public Boolean getBoolean(String name) {
+        return get(name, ArgumentType.BOOLEAN);
+    }
+
+    /**
+     * 日付の引数の値を返す（{@link ArgumentType#DATE} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<LocalDate> findDate(String name) {
+        return find(name, ArgumentType.DATE);
+    }
+
+    /**
+     * 値がある日付の引数の値を返す（{@link ArgumentType#DATE} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public LocalDate getDate(String name) {
+        return get(name, ArgumentType.DATE);
+    }
+
+    /**
+     * 日時の引数の値を返す（{@link ArgumentType#DATE_TIME} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<LocalDateTime> findDateTime(String name) {
+        return find(name, ArgumentType.DATE_TIME);
+    }
+
+    /**
+     * 値がある日時の引数の値を返す（{@link ArgumentType#DATE_TIME} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public LocalDateTime getDateTime(String name) {
+        return get(name, ArgumentType.DATE_TIME);
+    }
+
+    /**
+     * 文字コードの引数の値を返す（{@link ArgumentType#CHARSET} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public Optional<Charset> findCharset(String name) {
+        return find(name, ArgumentType.CHARSET);
+    }
+
+    /**
+     * 値がある文字コードの引数の値を返す（{@link ArgumentType#CHARSET} で定義した引数）。
+     *
+     * @param name 引数名
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public Charset getCharset(String name) {
+        return get(name, ArgumentType.CHARSET);
+    }
+
+    /**
+     * 列挙型の引数の値を返す（{@link ArgumentType#enumOf} で定義した引数）。
+     *
+     * @param <E> 列挙型
+     * @param name 引数名
+     * @param enumType 列挙型のクラス
+     * @return 値。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public <E extends Enum<E>> Optional<E> findEnum(String name, Class<E> enumType) {
+        return find(name, ArgumentType.enumOf(enumType));
+    }
+
+    /**
+     * 値がある列挙型の引数の値を返す（{@link ArgumentType#enumOf} で定義した引数）。
+     *
+     * @param <E> 列挙型
+     * @param name 引数名
+     * @param enumType 列挙型のクラス
+     * @return 値
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public <E extends Enum<E>> E getEnum(String name, Class<E> enumType) {
+        return get(name, ArgumentType.enumOf(enumType));
     }
 
     /**
@@ -71,5 +317,15 @@ public final class Arguments {
      */
     public Map<String, String> asMap() {
         return raws;
+    }
+
+    private <T> Optional<T> value(String name) {
+        @SuppressWarnings("unchecked") // parse で定義の型により変換した値で、呼び出し側で定義の型を照合済み
+        T value = (T) values.get(name);
+        return Optional.ofNullable(value);
+    }
+
+    private static IllegalStateException noValue(String name) {
+        return new IllegalStateException("引数に値がありません: " + name);
     }
 }

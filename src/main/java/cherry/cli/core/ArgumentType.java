@@ -60,6 +60,15 @@ public final class ArgumentType<T> {
     /** 文字コード（{@link Charset#forName}）。 */
     public static final ArgumentType<Charset> CHARSET = of("文字コード", Charset::forName);
 
+    /** 列挙型の型。{@link Arguments#getEnum} で型を照合できるよう、列挙型ごとに 1 つにする。 */
+    private static final ClassValue<ArgumentType<?>> ENUM_TYPES = new ClassValue<>() {
+        @Override
+        @SuppressWarnings({"unchecked", "rawtypes"}) // enumOf からは列挙型のクラスだけが渡される
+        protected ArgumentType<?> computeValue(Class<?> type) {
+            return createEnumType((Class) type);
+        }
+    };
+
     private final String displayName;
     private final Function<String, ? extends T> parser;
 
@@ -82,13 +91,19 @@ public final class ArgumentType<T> {
 
     /**
      * 列挙型の型を作る。定数名と比べ、大文字と小文字およびハイフンとアンダースコアを区別しない
-     * （{@code dry-run} は {@code DRY_RUN} になる）。
+     * （{@code dry-run} は {@code DRY_RUN} になる）。同じ列挙型には、いつも同じインスタンスを返す。
      *
      * @param <E> 列挙型
      * @param enumType 列挙型のクラス
      * @return 型
      */
     public static <E extends Enum<E>> ArgumentType<E> enumOf(Class<E> enumType) {
+        @SuppressWarnings("unchecked") // ENUM_TYPES は、列挙型のクラスごとに、その列挙型の型を持つ
+        ArgumentType<E> type = (ArgumentType<E>) ENUM_TYPES.get(enumType);
+        return type;
+    }
+
+    private static <E extends Enum<E>> ArgumentType<E> createEnumType(Class<E> enumType) {
         E[] constants = enumType.getEnumConstants();
         String choices = Arrays.stream(constants)
                 .map(e -> e.name().toLowerCase(Locale.ROOT).replace('_', '-'))
