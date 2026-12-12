@@ -23,6 +23,7 @@ plugins {
     id("org.springframework.boot") version "4.2.0"
     id("net.ltgt.errorprone") version "5.2.0"
     id("com.diffplug.spotless") version "8.12.0"
+    jacoco
 }
 
 group = "cherry.cli"
@@ -62,6 +63,28 @@ val nullAwayArgs = listOf(
 
 tasks.test {
     useJUnitPlatform()
+
+    // カバレッジの計測の仕掛けは、この CLI のクラス（cherry.cli とサブパッケージ）だけに入れる。
+    extensions.configure<JacocoTaskExtension> {
+        includes = listOf("cherry.cli.*")
+    }
+    // テストのあと（失敗したときも含む）に、カバレッジの報告を作る。
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+// カバレッジの計測。Gradle の既定の版は Java 25 のクラスファイルに対応しない恐れがあるので、版を固定する。
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+// カバレッジの報告。対象は本体（main）のクラスだけ（既定）、形式は HTML と XML。
+// 下限の検査（jacocoTestCoverageVerification）は設定しない。
+tasks.jacocoTestReport {
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+    }
 }
 
 // 実行可能 JAR の名前を固定する（java -jar build/libs/java-cli-etude.jar で起動する）。
