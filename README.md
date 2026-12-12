@@ -32,51 +32,35 @@ java -jar build/libs/java-cli-etude.jar \
 ## サブコマンドの作り方
 
 `SubCommand` を実装し、サブコマンド名を PascalCase にした名前で Bean にします（`count-lines` → `CountLines`）。
-引数は型付きの `Argument<T>` を定数で宣言し、`ArgumentSpec.builder()`（または `ArgumentSpec.of(...)`）でまとめます。値は同じ定数で型付きで取り出します。
+引数は `ArgumentSpec.builder()` の型名のメソッドで定義し、型名のゲッターで名前を指定して取り出します。
+型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
 
 ```java
 @Component("CountLines")
 public class CountLines implements SubCommand {
 
-    static final Argument<String> FILE = Argument.required("file", ArgumentType.STRING, "入力ファイル");
-    static final Argument<String> OUTPUT = Argument.optional("output", ArgumentType.STRING, "出力ファイル");
-    static final Argument<Charset> ENCODING =
-            Argument.optional("encoding", ArgumentType.CHARSET, StandardCharsets.UTF_8, "文字コード");
+    private static final ArgumentSpec SPEC = ArgumentSpec.builder()
+            .string("file", "入力ファイル")                            // 必須
+            .string("output", "出力ファイル").optional()               // 任意・省略時は値なし
+            .charset("encoding", StandardCharsets.UTF_8, "文字コード")  // 任意・省略時は UTF-8
+            .build();
 
     @Override
     public ArgumentSpec argumentSpec() {
-        return ArgumentSpec.builder()
-                .add(FILE)
-                .add(OUTPUT)
-                .add(ENCODING)
-                .build();
+        return SPEC;
     }
 
     @Override
     public ExitStatus execute(CommandContext context) throws Exception {
-        String file = context.arguments().get(FILE);                  // 必須・省略時の値あり
-        Optional<String> output = context.arguments().find(OUTPUT);   // 省略時は値なし
-        Charset charset = context.arguments().get(ENCODING);
+        Arguments args = context.arguments();
+        String file = args.getString("file");
+        Optional<String> output = args.findString("output");
+        Charset charset = args.getCharset("encoding");
         FileSpaceManager manager = context.fileSpaceManager();
         ...
         return ExitStatus.NORMAL;
     }
 }
-```
-
-型名のメソッドで定義し、名前で取り出すこともできます。省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
-
-```java
-ArgumentSpec.builder()
-        .string("file", "入力ファイル")                            // 必須
-        .string("output", "出力ファイル").optional()               // 任意・省略時は値なし
-        .charset("encoding", StandardCharsets.UTF_8, "文字コード")  // 任意・省略時は UTF-8
-        .integer("limit", 100, "上限")
-        .build();
-
-String file = args.getString("file");
-Optional<String> output = args.findString("output");
-int limit = args.getInteger("limit");
 ```
 
 | 型 | Builder | 取り出し |
@@ -93,6 +77,18 @@ int limit = args.getInteger("limit");
 | 独自の型 | `argument(name, type, ...)` | `get(name, type)` / `find(name, type)` |
 
 定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
+
+型付きの `Argument<T>` を定数で宣言し、`add(...)`（または `ArgumentSpec.of(...)`）でまとめることもできます。値は同じ定数で取り出すので、名前や型の取り違えをコンパイル時に防げます。
+
+```java
+static final Argument<String> FILE = Argument.required("file", ArgumentType.STRING, "入力ファイル");
+static final Argument<Integer> LIMIT = Argument.optional("limit", ArgumentType.INTEGER, 100, "上限");
+
+ArgumentSpec.builder().add(FILE).add(LIMIT).build();   // ArgumentSpec.of(FILE, LIMIT) と同じ
+
+String file = args.get(FILE);
+int limit = args.get(LIMIT);
+```
 
 - 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
 - 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。

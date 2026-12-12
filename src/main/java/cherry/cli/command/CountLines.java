@@ -16,9 +16,7 @@
 
 package cherry.cli.command;
 
-import cherry.cli.core.Argument;
 import cherry.cli.core.ArgumentSpec;
-import cherry.cli.core.ArgumentType;
 import cherry.cli.core.Arguments;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
@@ -42,17 +40,10 @@ import org.springframework.stereotype.Component;
 @Component("CountLines")
 public class CountLines implements SubCommand {
 
-    static final Argument<String> FILE =
-            Argument.required("file", ArgumentType.STRING, "入力ファイル（領域からの相対パス）");
-    static final Argument<String> OUTPUT =
-            Argument.optional("output", ArgumentType.STRING, "行数を書くファイル（領域からの相対パス。既にあれば上書き）");
-    static final Argument<Charset> ENCODING =
-            Argument.optional("encoding", ArgumentType.CHARSET, StandardCharsets.UTF_8, "入力ファイルの文字コード");
-
     private static final ArgumentSpec SPEC = ArgumentSpec.builder()
-            .add(FILE)
-            .add(OUTPUT)
-            .add(ENCODING)
+            .string("file", "入力ファイル（領域からの相対パス）")
+            .string("output", "行数を書くファイル（領域からの相対パス。既にあれば上書き）").optional()
+            .charset("encoding", StandardCharsets.UTF_8, "入力ファイルの文字コード")
             .runName("実行識別名（指定すると実行領域のファイルを扱う）").optional()
             .build();
 
@@ -69,18 +60,18 @@ public class CountLines implements SubCommand {
     @Override
     public ExitStatus execute(CommandContext context) throws IOException {
         Arguments args = context.arguments();
-        Charset charset = args.get(ENCODING);
+        Charset charset = args.getCharset("encoding");
         FileSpaceManager manager = context.fileSpaceManager();
         Space own = context.runName().isPresent() ? manager.currentRunSpace() : manager.currentSpace();
 
         long count;
         try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(manager.newInputStream(own.path(args.get(FILE))), charset))) {
+                new InputStreamReader(manager.newInputStream(own.path(args.getString("file"))), charset))) {
             count = reader.lines().count();
         }
         System.out.println(count);
 
-        Optional<String> output = args.find(OUTPUT);
+        Optional<String> output = args.findString("output");
         if (output.isPresent()) {
             manager.write(own.path(output.get()), (count + "\n").getBytes(charset), true);
         }
