@@ -41,6 +41,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>値を型に変換できない
  *   <li>必須の引数がない
  * </ul>
+ * 誤りは 1 つだけ報告する。引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、
+ * 指定された引数に誤りがないときだけ報告する。
  */
 public final class ArgumentSpec {
 

@@ -28,9 +28,7 @@ class SubCommandNamesTest {
     @CsvSource({"hello,Hello", "count-lines,CountLines", "export-v2,ExportV2", "a-b-c,ABC", "x1,X1"})
     void convertsBothWays(String subcommand, String beanName) {
         assertThat(SubCommandNames.toBeanName(subcommand)).hasValue(beanName);
-        if (!subcommand.equals("a-b-c")) {
-            assertThat(SubCommandNames.toSubcommand(beanName)).hasValue(subcommand);
-        }
+        assertThat(SubCommandNames.toSubcommand(beanName)).hasValue(subcommand);
     }
 
     @ParameterizedTest

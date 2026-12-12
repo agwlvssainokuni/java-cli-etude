@@ -25,7 +25,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class ArgumentSpecTest {
 
@@ -220,6 +226,119 @@ class ArgumentSpecTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("予約");
         assertThatThrownBy(() -> ArgumentSpec.builder().runName("a").runName("b"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("重複");
+    }
+
+    /**
+     * 型名のメソッドと型名のゲッターの組。
+     *
+     * @param type 型の名前（表示用）
+     * @param required 必須の形（{@code xxx(name, desc)}）
+     * @param withDefault 省略時の値ありの形（{@code xxx(name, default, desc)}）
+     * @param get 型名のゲッターの get の形
+     * @param find 型名のゲッターの find の形
+     * @param raw 正しい値の文字列
+     * @param expected {@code raw} を変換した値
+     * @param defaultValue 省略時の値
+     * @param invalid 変換できない値の文字列（どんな文字列も受け付ける型では {@code null}）
+     */
+    record TypeCase(
+            String type,
+            BiFunction<ArgumentSpec.Builder, String, ArgumentSpec.Builder> required,
+            BiFunction<ArgumentSpec.Builder, String, ArgumentSpec.Builder> withDefault,
+            BiFunction<Arguments, String, Object> get,
+            BiFunction<Arguments, String, Optional<?>> find,
+            String raw,
+            Object expected,
+            Object defaultValue,
+            @Nullable String invalid) {
+
+        @Override
+        public String toString() {
+            return type;
+        }
+    }
+
+    static Stream<TypeCase> typeCases() {
+        return Stream.of(
+                new TypeCase("string", (b, n) -> b.string(n, ""), (b, n) -> b.string(n, "d", ""),
+                        Arguments::getString, Arguments::findString, "abc", "abc", "d", null),
+                new TypeCase("integer", (b, n) -> b.integer(n, ""), (b, n) -> b.integer(n, 7, ""),
+                        Arguments::getInteger, Arguments::findInteger, "-12", -12, 7, "1.5"),
+                new TypeCase("longValue", (b, n) -> b.longValue(n, ""), (b, n) -> b.longValue(n, 7L, ""),
+                        Arguments::getLong, Arguments::findLong, "10000000000", 10_000_000_000L, 7L, "1e3"),
+                new TypeCase("decimal", (b, n) -> b.decimal(n, ""), (b, n) -> b.decimal(n, new BigDecimal("0.5"), ""),
+                        Arguments::getDecimal, Arguments::findDecimal, "1.50", new BigDecimal("1.50"),
+                        new BigDecimal("0.5"), "abc"),
+                new TypeCase("bool", (b, n) -> b.bool(n, ""), (b, n) -> b.bool(n, true, ""),
+                        Arguments::getBoolean, Arguments::findBoolean, "false", false, true, "0"),
+                new TypeCase("date", (b, n) -> b.date(n, ""), (b, n) -> b.date(n, LocalDate.of(2000, 1, 1), ""),
+                        Arguments::getDate, Arguments::findDate, "2026-12-12", LocalDate.of(2026, 12, 12),
+                        LocalDate.of(2000, 1, 1), "2026-13-01"),
+                new TypeCase("dateTime", (b, n) -> b.dateTime(n, ""),
+                        (b, n) -> b.dateTime(n, LocalDateTime.of(2000, 1, 1, 0, 0), ""),
+                        Arguments::getDateTime, Arguments::findDateTime, "2026-12-12T09:30:00",
+                        LocalDateTime.of(2026, 12, 12, 9, 30), LocalDateTime.of(2000, 1, 1, 0, 0), "2026-12-12"),
+                new TypeCase("charset", (b, n) -> b.charset(n, ""), (b, n) -> b.charset(n, StandardCharsets.UTF_8, ""),
+                        Arguments::getCharset, Arguments::findCharset, "Shift_JIS", Charset.forName("Shift_JIS"),
+                        StandardCharsets.UTF_8, "no-such-charset"),
+                new TypeCase("enumeration", (b, n) -> b.enumeration(n, Mode.class, ""),
+                        (b, n) -> b.enumeration(n, Mode.class, Mode.FULL, ""),
+                        (a, n) -> a.getEnum(n, Mode.class), (a, n) -> a.findEnum(n, Mode.class),
+                        "dry-run", Mode.DRY_RUN, Mode.FULL, "partial"));
+    }
+
+    static Stream<TypeCase> typeCasesWithInvalidValue() {
+        return typeCases().filter(c -> c.invalid() != null);
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedRequiredForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").build();
+        assertThat(spec.argument("v").orElseThrow().required()).isTrue();
+        Arguments args = spec.parse(List.of("v=" + c.raw()));
+        assertThat(c.get().apply(args, "v")).isEqualTo(c.expected());
+        assertThat(c.find().apply(args, "v").map(Object.class::cast)).hasValue(c.expected());
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedDefaultForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.withDefault().apply(ArgumentSpec.builder(), "v").build();
+        assertThat(spec.argument("v").orElseThrow().required()).isFalse();
+        Arguments args = spec.parse(List.of());
+        assertThat(c.get().apply(args, "v")).isEqualTo(c.defaultValue());
+        assertThat(c.find().apply(args, "v").map(Object.class::cast)).hasValue(c.defaultValue());
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedOptionalForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").optional().build();
+        assertThat(spec.argument("v").orElseThrow().required()).isFalse();
+        assertThat(c.find().apply(spec.parse(List.of()), "v")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCasesWithInvalidValue")
+    void typeNamedRejectsInvalidValue(TypeCase c) {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").build();
+        String displayName = spec.argument("v").orElseThrow().type().displayName();
+        assertThatThrownBy(() -> spec.parse(List.of("v=" + c.invalid())))
+                .isInstanceOf(ArgumentException.class)
+                .hasMessage("引数 v の値を " + displayName + " として解釈できません: " + c.invalid());
+    }
+
+    @Test
+    void reportsFirstErrorInArgumentOrderThenMissing() {
+        assertThatThrownBy(() -> spec.parse(List.of("foo=1", "limit=ten")))
+                .hasMessage("未定義の引数です: foo");
+        assertThatThrownBy(() -> spec.parse(List.of("limit=ten", "foo=1")))
+                .hasMessage("引数 limit の値を 整数 として解釈できません: ten");
+        assertThatThrownBy(() -> spec.parse(List.of("limit=ten")))
+                .hasMessage("引数 limit の値を 整数 として解釈できません: ten");
+        assertThatThrownBy(() -> spec.parse(List.of("foo=1")))
+                .hasMessage("未定義の引数です: foo");
     }
 
     @Test
