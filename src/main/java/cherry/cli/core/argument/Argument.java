@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 引数 1 つ分の定義。サブコマンドの定数として宣言し、{@link ArgumentSpec#of} で仕様にまとめ、
+ * 引数 1 つ分の定義。サブコマンドの定数として宣言し、{@link ArgumentSpecBuilder#add} で仕様にまとめ、
  * 解析した値を {@link Arguments#get(Argument)} で型付きで取り出す鍵として使う。
  *
  * <pre>{@code

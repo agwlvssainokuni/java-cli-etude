@@ -72,21 +72,6 @@ public final class ArgumentSpec {
     }
 
     /**
-     * 引数の仕様を作る。{@code builder().add(...).build()} と同じ。
-     *
-     * @param arguments 引数の定義（使い方には、この順に出す）
-     * @return 引数の仕様
-     * @throws IllegalArgumentException 同じ名前の引数がある場合
-     */
-    public static ArgumentSpec of(Argument<?>... arguments) {
-        ArgumentSpecBuilder builder = builder();
-        for (Argument<?> argument : arguments) {
-            builder.add(argument);
-        }
-        return builder.build();
-    }
-
-    /**
      * 仕様を組み立てるビルダーを返す。
      *
      * <p>{@link Argument} の定数を加える（{@link ArgumentSpecBuilder#add}）ほか、型名のメソッドで引数を定義できる。
@@ -130,7 +115,7 @@ public final class ArgumentSpec {
      *
      * @return {@link ArgumentSpecBuilder#runName(String)} で宣言していれば {@code true}
      */
-    public boolean acceptsRunName() {
+    boolean acceptsRunName() {
         return arguments.containsKey(RUN_NAME);
     }
 
@@ -140,7 +125,7 @@ public final class ArgumentSpec {
      * @param name 引数名
      * @return 引数の定義。仕様にない名前なら空
      */
-    public Optional<Argument<?>> argument(String name) {
+    Optional<Argument<?>> argument(String name) {
         return Optional.ofNullable(arguments.get(name));
     }
 
@@ -150,7 +135,7 @@ public final class ArgumentSpec {
      * @param argument 引数の定義
      * @return この仕様の定義なら {@code true}
      */
-    public boolean contains(Argument<?> argument) {
+    boolean contains(Argument<?> argument) {
         return argument.equals(arguments.get(argument.name()));
     }
 

@@ -46,7 +46,8 @@ class ArgumentSpecTest {
     static final Argument<Boolean> FORCE = Argument.optional("force", ArgumentType.BOOLEAN, false, "強制");
     static final Argument<Mode> MODE = Argument.optional("mode", ArgumentType.enumOf(Mode.class), Mode.FULL, "モード");
 
-    private final ArgumentSpec spec = ArgumentSpec.of(FILE, OUTPUT, ENCODING, LIMIT, DATE, FORCE, MODE);
+    private final ArgumentSpec spec = ArgumentSpec.builder()
+            .add(FILE).add(OUTPUT).add(ENCODING).add(LIMIT).add(DATE).add(FORCE).add(MODE).build();
 
     @Test
     void parsesTypedValuesAndFillsDefaults() throws ArgumentException {
@@ -111,8 +112,6 @@ class ArgumentSpecTest {
 
     @Test
     void rejectsBadDefinitions() {
-        assertThatThrownBy(() -> ArgumentSpec.of(FILE, Argument.optional("file", ArgumentType.STRING, "")))
-                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Argument<>("a", ArgumentType.STRING, true, "x", ""))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Argument.optional("--a", ArgumentType.STRING, ""))
@@ -369,7 +368,7 @@ class ArgumentSpecTest {
             }
             return value;
         }), "ポート");
-        ArgumentSpec custom = ArgumentSpec.of(port);
+        ArgumentSpec custom = ArgumentSpec.builder().add(port).build();
         assertThat(custom.parse(List.of("port=8080")).get(port)).isEqualTo(8080);
         assertThatThrownBy(() -> custom.parse(List.of("port=0"))).hasMessageContaining("ポート番号");
     }

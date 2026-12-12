@@ -79,13 +79,13 @@ public class CountLines implements SubCommand {
 
 定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
 
-型付きの `Argument<T>` を定数で宣言し、`add(...)`（または `ArgumentSpec.of(...)`）でまとめることもできます。値は同じ定数で取り出すので、名前や型の取り違えをコンパイル時に防げます。
+型付きの `Argument<T>` を定数で宣言し、`add(...)` でまとめることもできます。値は同じ定数で取り出すので、名前や型の取り違えをコンパイル時に防げます。
 
 ```java
 static final Argument<String> FILE = Argument.required("file", ArgumentType.STRING, "入力ファイル");
 static final Argument<Integer> LIMIT = Argument.optional("limit", ArgumentType.INTEGER, 100, "上限");
 
-ArgumentSpec.builder().add(FILE).add(LIMIT).build();   // ArgumentSpec.of(FILE, LIMIT) と同じ
+ArgumentSpec.builder().add(FILE).add(LIMIT).build();
 
 String file = args.get(FILE);
 int limit = args.get(LIMIT);
