@@ -20,7 +20,13 @@ CLI の仕組み（このリポジトリのルートのビルド）のテスト�
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
 | 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 64 | 77 / 50 |
-| 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 134 | 91 / 57 |
+| 引数 | [ArgumentParserTest](ArgumentParserTest.md) | 引数の解析（型の変換・省略時の値・誤りとその報告の順・記録） | 32 | 38 / 19 |
+| 引数 | [ArgumentsTest](ArgumentsTest.md) | 解析した値の取り出しの誤り | 8 | 18 / 8 |
+| 引数 | [ArgumentSpecBuilderTest](ArgumentSpecBuilderTest.md) | 引数の仕様の組み立て（定義の誤り・型名のメソッド・引数名の規則・null） | 31 | 40 / 22 |
+| 引数 | [ArgumentTypeTest](ArgumentTypeTest.md) | 値の型（独自の型・書き方・リスト） | 21 | 30 / 20 |
+| 引数 | [ArgumentConstraintTest](ArgumentConstraintTest.md) | 値の制約 | 22 | 32 / 14 |
+| 引数 | [SensitiveArgumentTest](SensitiveArgumentTest.md) | 秘密の値 | 4 | 19 / 13 |
+| 引数 | [ReservedArgumentTest](ReservedArgumentTest.md) | 予約した引数（`run-name`・`dry-run`） | 16 | 26 / 15 |
 | 使い方 | [UsagePrinterTest](UsagePrinterTest.md) | 使い方の出力 | 6 | 19 / 13 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 3 | 27 / 6 |
 | 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 11 / 3 |

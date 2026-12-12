@@ -605,7 +605,13 @@ cli:
 | `ShutdownTest` | 中断（別の JVM を起動し、`ProcessHandle#destroy()` で SIGTERM を送る。Windows では動かさない） |
 | `ShutdownGuardTest` | 中断のフックの判断（同じ JVM。JVM を止める処理を差し替える） |
 | `CancellationTest` | 中断の要求とサブコマンドの終わりの順序（同じ JVM） |
-| `ArgumentSpecTest` | 引数の仕様・解析・取り出し・型・制約・秘密の値・リスト・予約した引数 |
+| `ArgumentParserTest` | 引数の解析（型の変換・省略時の値・誤りとその報告の順・記録） |
+| `ArgumentsTest` | 解析した値の取り出しの誤り |
+| `ArgumentSpecBuilderTest` | 引数の仕様の組み立て（定義の誤り・型名のメソッド・引数名の規則・`null`） |
+| `ArgumentTypeTest` | 値の型（独自の型・書き方・リスト） |
+| `ArgumentConstraintTest` | 値の制約 |
+| `SensitiveArgumentTest` | 秘密の値 |
+| `ReservedArgumentTest` | 予約した引数（`run-name`・`dry-run`） |
 | `UsagePrinterTest` | 使い方の出力 |
 | `SubCommandNamesTest` | サブコマンド名と Bean 名の変換 |
 | `CliArchRulesTest` | 利用側に配る ArchUnit のルール（`cherry.cli.archprobe` の確認用のクラスに当てる） |

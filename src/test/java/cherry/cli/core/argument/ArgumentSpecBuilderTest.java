@@ -1,0 +1,258 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.cli.core.argument;
+
+import static cherry.cli.core.argument.TestArguments.FILE;
+import static cherry.cli.core.argument.TestArguments.LIMIT;
+import static cherry.cli.core.argument.TestArguments.OUTPUT;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import cherry.cli.core.argument.TestArguments.Mode;
+import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** 引数の仕様の組み立て（{@link ArgumentSpecBuilder}）：定義の誤り、型名のメソッド、{@code optional()}、引数名の規則、{@code null}。 */
+class ArgumentSpecBuilderTest {
+
+    @Test
+    void rejectsBadDefinitions() {
+        assertThatThrownBy(() -> new Argument<>("a", ArgumentType.STRING, true, "x", ""))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Argument.optional("--a", ArgumentType.STRING, ""))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void buildsWithBuilder() throws ArgumentException {
+        ArgumentSpecBuilder builder = ArgumentSpec.builder().add(FILE).add(LIMIT);
+        ArgumentSpec built = builder.build();
+        builder.add(OUTPUT);
+        assertThat(built.arguments()).containsExactly(FILE, LIMIT);
+        assertThat(builder.build().arguments()).containsExactly(FILE, LIMIT, OUTPUT);
+        assertThat(built.parse(List.of("file=a", "limit=3")).get(LIMIT)).isEqualTo(3);
+        assertThat(ArgumentSpec.builder().build()).isSameAs(ArgumentSpec.none());
+        assertThatThrownBy(() -> ArgumentSpec.builder().add(FILE).add(Argument.optional("file", ArgumentType.STRING, "")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("重複");
+    }
+
+    @Test
+    void buildsWithTypeNamedMethods() throws ArgumentException {
+        ArgumentSpec typed = ArgumentSpec.builder()
+                .string("file", "入力")
+                .string("output", "出力").optional()
+                .charset("encoding", StandardCharsets.UTF_8, "文字コード")
+                .integer("limit", 100, "上限")
+                .longValue("size", "サイズ").optional()
+                .decimal("rate", new BigDecimal("0.5"), "率")
+                .bool("force", false, "強制")
+                .date("date", "基準日").optional()
+                .dateTime("at", "時刻").optional()
+                .enumeration("mode", Mode.class, Mode.FULL, "モード")
+                .add(Argument.optional("extra", ArgumentType.STRING, "追加"))
+                .build();
+
+        assertThat(typed.arguments()).extracting(Argument::name)
+                .containsExactly("file", "output", "encoding", "limit", "size", "rate", "force", "date", "at", "mode",
+                        "extra");
+        assertThat(typed.argument("file").orElseThrow().required()).isTrue();
+        assertThat(typed.argument("output").orElseThrow().required()).isFalse();
+
+        Arguments args = typed.parse(List.of("file=in.txt", "size=10000000000", "date=2026-12-12",
+                "at=2026-12-12T09:30:00", "mode=dry-run", "force=true"));
+        assertThat(args.getString("file")).isEqualTo("in.txt");
+        assertThat(args.findString("output")).isEmpty();
+        assertThat(args.getCharset("encoding")).isEqualTo(StandardCharsets.UTF_8);
+        assertThat(args.getInteger("limit")).isEqualTo(100);
+        assertThat(args.getLong("size")).isEqualTo(10_000_000_000L);
+        assertThat(args.getDecimal("rate")).isEqualByComparingTo("0.5");
+        assertThat(args.getBoolean("force")).isTrue();
+        assertThat(args.getDate("date")).isEqualTo(LocalDate.of(2026, 12, 12));
+        assertThat(args.getDateTime("at")).isEqualTo(LocalDateTime.of(2026, 12, 12, 9, 30));
+        assertThat(args.getEnum("mode", Mode.class)).isEqualTo(Mode.DRY_RUN);
+        assertThat(args.findDate("date")).hasValue(LocalDate.of(2026, 12, 12));
+
+        assertThatThrownBy(() -> typed.parse(List.of())).hasMessageContaining("必須の引数がありません: file");
+    }
+
+    @Test
+    void rejectsMisplacedOptional() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().optional()).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ArgumentSpec.builder().integer("limit", 1, "上限").optional())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("limit");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("a", "").optional().optional())
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    /**
+     * 型名のメソッドと型名のゲッターの組。
+     *
+     * @param type 型の名前（表示用）
+     * @param required 必須の形（{@code xxx(name, desc)}）
+     * @param withDefault 省略時の値ありの形（{@code xxx(name, default, desc)}）
+     * @param get 型名のゲッターの get の形
+     * @param find 型名のゲッターの find の形
+     * @param raw 正しい値の文字列
+     * @param expected {@code raw} を変換した値
+     * @param defaultValue 省略時の値
+     * @param formattedDefault 省略時の値の、コマンドラインでの書き方
+     * @param invalid 変換できない値の文字列（どんな文字列も受け付ける型では {@code null}）
+     */
+    record TypeCase(
+            String type,
+            BiFunction<ArgumentSpecBuilder, String, ArgumentSpecBuilder> required,
+            BiFunction<ArgumentSpecBuilder, String, ArgumentSpecBuilder> withDefault,
+            BiFunction<Arguments, String, Object> get,
+            BiFunction<Arguments, String, Optional<?>> find,
+            String raw,
+            Object expected,
+            Object defaultValue,
+            String formattedDefault,
+            @Nullable String invalid) {
+
+        @Override
+        public String toString() {
+            return type;
+        }
+    }
+
+    static Stream<TypeCase> typeCases() {
+        return Stream.of(
+                new TypeCase("string", (b, n) -> b.string(n, ""), (b, n) -> b.string(n, "d", ""),
+                        Arguments::getString, Arguments::findString, "abc", "abc", "d", "d", null),
+                new TypeCase("integer", (b, n) -> b.integer(n, ""), (b, n) -> b.integer(n, 7, ""),
+                        Arguments::getInteger, Arguments::findInteger, "-12", -12, 7, "7", "1.5"),
+                new TypeCase("longValue", (b, n) -> b.longValue(n, ""), (b, n) -> b.longValue(n, 7L, ""),
+                        Arguments::getLong, Arguments::findLong, "10000000000", 10_000_000_000L, 7L, "7", "1e3"),
+                new TypeCase("decimal", (b, n) -> b.decimal(n, ""), (b, n) -> b.decimal(n, new BigDecimal("1E+3"), ""),
+                        Arguments::getDecimal, Arguments::findDecimal, "1.50", new BigDecimal("1.50"),
+                        new BigDecimal("1E+3"), "1000", "abc"),
+                new TypeCase("bool", (b, n) -> b.bool(n, ""), (b, n) -> b.bool(n, true, ""),
+                        Arguments::getBoolean, Arguments::findBoolean, "false", false, true, "true", "0"),
+                new TypeCase("date", (b, n) -> b.date(n, ""), (b, n) -> b.date(n, LocalDate.of(2000, 1, 1), ""),
+                        Arguments::getDate, Arguments::findDate, "2026-12-12", LocalDate.of(2026, 12, 12),
+                        LocalDate.of(2000, 1, 1), "2000-01-01", "2026-13-01"),
+                new TypeCase("dateTime", (b, n) -> b.dateTime(n, ""),
+                        (b, n) -> b.dateTime(n, LocalDateTime.of(2000, 1, 1, 0, 0), ""),
+                        Arguments::getDateTime, Arguments::findDateTime, "2026-12-12T09:30:00",
+                        LocalDateTime.of(2026, 12, 12, 9, 30), LocalDateTime.of(2000, 1, 1, 0, 0), "2000-01-01T00:00",
+                        "2026-12-12"),
+                new TypeCase("charset", (b, n) -> b.charset(n, ""), (b, n) -> b.charset(n, StandardCharsets.UTF_8, ""),
+                        Arguments::getCharset, Arguments::findCharset, "Shift_JIS", Charset.forName("Shift_JIS"),
+                        StandardCharsets.UTF_8, "UTF-8", "no-such-charset"),
+                new TypeCase("enumeration", (b, n) -> b.enumeration(n, Mode.class, ""),
+                        (b, n) -> b.enumeration(n, Mode.class, Mode.DRY_RUN, ""),
+                        (a, n) -> a.getEnum(n, Mode.class), (a, n) -> a.findEnum(n, Mode.class),
+                        "full", Mode.FULL, Mode.DRY_RUN, "dry-run", "partial"));
+    }
+
+    static Stream<TypeCase> typeCasesWithInvalidValue() {
+        return typeCases().filter(c -> c.invalid() != null);
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedRequiredForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").build();
+        assertThat(spec.argument("v").orElseThrow().required()).isTrue();
+        Arguments args = spec.parse(List.of("v=" + c.raw()));
+        assertThat(c.get().apply(args, "v")).isEqualTo(c.expected());
+        assertThat(c.find().apply(args, "v").map(Object.class::cast)).hasValue(c.expected());
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedDefaultForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.withDefault().apply(ArgumentSpec.builder(), "v").build();
+        assertThat(spec.argument("v").orElseThrow().required()).isFalse();
+        Arguments args = spec.parse(List.of());
+        assertThat(c.get().apply(args, "v")).isEqualTo(c.defaultValue());
+        assertThat(c.find().apply(args, "v").map(Object.class::cast)).hasValue(c.defaultValue());
+        // 省略時の値は、コマンドラインでの書き方で、引数の文字列（開始のログ・使い方に出す）に入る
+        assertThat(spec.argument("v").orElseThrow().formattedDefaultValue()).hasValue(c.formattedDefault());
+        assertThat(args.asMap()).containsEntry("v", c.formattedDefault());
+        assertThat(spec.parse(List.of("v=" + c.formattedDefault())).asMap()).containsEntry("v", c.formattedDefault());
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCases")
+    void typeNamedOptionalForm(TypeCase c) throws ArgumentException {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").optional().build();
+        assertThat(spec.argument("v").orElseThrow().required()).isFalse();
+        assertThat(c.find().apply(spec.parse(List.of()), "v")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("typeCasesWithInvalidValue")
+    void typeNamedRejectsInvalidValue(TypeCase c) {
+        ArgumentSpec spec = c.required().apply(ArgumentSpec.builder(), "v").build();
+        String displayName = spec.argument("v").orElseThrow().type().displayName();
+        assertThatThrownBy(() -> spec.parse(List.of("v=" + c.invalid())))
+                .isInstanceOf(ArgumentException.class)
+                .hasMessage("引数 v の値を " + displayName + " として解釈できません: " + c.invalid());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "A1", "a.b_c-1", "x-"})
+    void acceptsArgumentNames(String name) throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().string(name, "").build();
+        assertThat(spec.parse(List.of(name + "=v")).getString(name)).isEqualTo("v");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "1st", "-a", ".a", "_a", "a b", "a=b", "引数"})
+    void rejectsArgumentNames(String name) {
+        assertThatThrownBy(() -> ArgumentSpec.builder().string(name, ""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("引数名が規則に合いません: " + name);
+    }
+
+    @Test
+    void rejectsNullWithNullPointerException() {
+        assertThatThrownBy(() -> new Argument<>(null, ArgumentType.STRING, true, null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("name");
+        assertThatThrownBy(() -> new Argument<String>("a", null, true, null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("type");
+        assertThatThrownBy(() -> new Argument<>("a", ArgumentType.STRING, true, null, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("description");
+        assertThatThrownBy(() -> Argument.optional("a", ArgumentType.STRING, (String) null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("defaultValue");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("a", (String) null, ""))
+                .isInstanceOf(NullPointerException.class).hasMessage("defaultValue");
+        assertThatThrownBy(() -> ArgumentType.of(null, raw -> raw))
+                .isInstanceOf(NullPointerException.class).hasMessage("displayName");
+        assertThatThrownBy(() -> ArgumentType.<String>of("x", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("parser");
+        assertThatThrownBy(() -> ArgumentType.of("x", raw -> raw, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("formatter");
+        assertThatThrownBy(() -> new ArgumentConstraint<String>(null, v -> true))
+                .isInstanceOf(NullPointerException.class).hasMessage("description");
+        assertThatThrownBy(() -> new ArgumentConstraint<String>("d", null))
+                .isInstanceOf(NullPointerException.class).hasMessage("test");
+    }
+}
