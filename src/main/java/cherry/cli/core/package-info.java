@@ -15,7 +15,8 @@
  */
 
 /**
- * CLI の仕組み（サブコマンドの解決・実行・終了コード、ファイル領域の設定）。引数は {@link cherry.cli.core.argument}。
+ * サブコマンドを書くための型（{@link cherry.cli.core.SubCommand}・{@link cherry.cli.core.CommandContext}・{@link cherry.cli.core.ExitStatus}）。
+ * 引数は {@link cherry.cli.core.argument}、実行の仕組みは {@link cherry.cli.core.runner}、設定は {@link cherry.cli.core.config}。
  *
  * <p>このパッケージの型は、注釈がない限り {@code null} を取らない（{@link org.jspecify.annotations.NullMarked}）。
  */

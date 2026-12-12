@@ -25,6 +25,7 @@
 | 使い方 | [UsagePrinterTest](UsagePrinterTest.md) | 使い方の出力 | 3 | 16 / 9 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 17 | 27 / 6 |
 | 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 14 / 3 |
+| 静的検査 | [PackageDependencyArchTest](PackageDependencyArchTest.md) | パッケージの依存の向き | 4 | 14 / 3 |
 
 ## 保守
 

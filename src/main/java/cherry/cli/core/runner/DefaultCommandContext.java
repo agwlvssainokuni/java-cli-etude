@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
+import cherry.cli.core.CommandContext;
 import cherry.cli.core.argument.Arguments;
 import cherry.filespace.FileSpaceManager;
 import java.util.Optional;

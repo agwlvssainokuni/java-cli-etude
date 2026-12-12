@@ -1,6 +1,6 @@
 # マトリクス型 PCL：`SubCommandNamesTest`（サブコマンド名と Bean 名の変換）
 
-対象：`src/test/java/cherry/cli/core/SubCommandNamesTest.java`
+対象：`src/test/java/cherry/cli/core/runner/SubCommandNamesTest.java`
 仕様：`SubCommandNames` の Javadoc、`SubCommand` の Javadoc（Bean 名）、`README.md` の「サブコマンドの作り方」
 
 サブコマンド名（kebab-case）を Bean 名（PascalCase）に変換する `toBeanName` と、使い方の一覧の表示のために Bean 名をサブコマンド名に戻す `toSubcommand` を確かめます。kebab-case は「英小文字で始まり、英小文字と数字の語をハイフン 1 つでつないだもの」、PascalCase は「英大文字で始まる語の連なり」です。`toSubcommand` は、戻したサブコマンド名を `toBeanName` で変換し直して元の Bean 名と一致するものだけを返します。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。

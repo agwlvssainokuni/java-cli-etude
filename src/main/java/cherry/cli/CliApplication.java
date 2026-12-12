@@ -17,7 +17,7 @@
 package cherry.cli;
 
 import cherry.cli.core.ExitStatus;
-import cherry.cli.core.SubCommandRunner;
+import cherry.cli.core.runner.SubCommandRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;

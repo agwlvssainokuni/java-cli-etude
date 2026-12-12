@@ -15,11 +15,11 @@
  */
 
 /**
- * CLI の仕組みのテスト。
+ * 実行の仕組みのテスト。
  *
  * <p>本体と同じく、注釈がない限り {@code null} を取らない（{@link org.jspecify.annotations.NullMarked}）。
  */
 @NullMarked
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
 import org.jspecify.annotations.NullMarked;

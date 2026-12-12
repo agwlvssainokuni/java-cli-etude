@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
+import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.Argument;
 import java.io.PrintStream;
 import java.util.List;

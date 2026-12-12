@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -1,6 +1,6 @@
 # マトリクス型 PCL：`UsagePrinterTest`（使い方の出力）
 
-対象：`src/test/java/cherry/cli/core/UsagePrinterTest.java`
+対象：`src/test/java/cherry/cli/core/runner/UsagePrinterTest.java`
 仕様：`UsagePrinter`・`ArgumentType#format`・`Argument#formattedDefaultValue` の Javadoc
 
 使い方の出力（`UsagePrinter`）を、出力先に `ByteArrayOutputStream` を渡して単体で確かめます。Spring は起動しません。サブコマンドは、説明と引数の仕様だけを持つ無名クラスです。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。

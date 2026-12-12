@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cherry.cli.core.CommandContext;
+import cherry.cli.core.ExitStatus;
+import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.ArgumentSpec;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;

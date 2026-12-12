@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
+import cherry.cli.core.ExitStatus;
+import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.ArgumentException;
 import cherry.cli.core.argument.Arguments;
 import cherry.filespace.ExecutionContext;
@@ -125,7 +127,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      * 機能ID と実行識別名を束縛して、サブコマンドを実行する。
      *
      * <p>束縛の中でファイル操作の窓口を try-with-resources で開き、
-     * それを持つ {@link CommandContext} を組み立てて渡す。窓口はサブコマンドの終了時に閉じる（一時領域も消える）。
+     * それを持つ {@link cherry.cli.core.CommandContext} を組み立てて渡す。窓口はサブコマンドの終了時に閉じる（一時領域も消える）。
      */
     private ExitStatus run(String name, SubCommand command, Arguments arguments) throws Exception {
         ScopedValue.Carrier carrier = ScopedValue.where(ExecutionContext.FUNCTION_ID, name);

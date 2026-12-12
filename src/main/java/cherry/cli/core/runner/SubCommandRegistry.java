@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
+import cherry.cli.core.SubCommand;
 import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;

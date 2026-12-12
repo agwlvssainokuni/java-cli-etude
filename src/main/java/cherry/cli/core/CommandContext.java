@@ -51,7 +51,7 @@ public interface CommandContext {
     /**
      * ファイル操作の窓口を返す。
      *
-     * <p>窓口は仕組み（{@link SubCommandRunner}）がサブコマンドの実行の前に開き、終了時に閉じる（一時領域も消える）。
+     * <p>窓口は仕組み（{@link cherry.cli.core.runner.SubCommandRunner}）がサブコマンドの実行の前に開き、終了時に閉じる（一時領域も消える）。
      * <strong>サブコマンドは閉じない</strong>（try-with-resources で囲まない）。
      *
      *

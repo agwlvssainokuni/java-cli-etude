@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.runner;
 
 import java.util.Locale;
 import java.util.Optional;

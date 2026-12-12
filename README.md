@@ -79,8 +79,6 @@ public class CountLines implements SubCommand {
 
 定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
 
-引数まわりのクラスは `cherry.cli.core.argument` にあります。
-
 型付きの `Argument<T>` を定数で宣言し、`add(...)`（または `ArgumentSpec.of(...)`）でまとめることもできます。値は同じ定数で取り出すので、名前や型の取り違えをコンパイル時に防げます。
 
 ```java
@@ -125,6 +123,18 @@ java -jar build/libs/java-cli-etude.jar \
     --cli.file-space.run-spaces[0].sub-path=runs/count-lines/run-1 \
     count-lines file=in.txt run-name=run-1
 ```
+
+## パッケージ
+
+| パッケージ | 内容 |
+|---|---|
+| `cherry.cli.core` | サブコマンドを書くための型（`SubCommand`・`CommandContext`・`ExitStatus`） |
+| `cherry.cli.core.argument` | 引数（`ArgumentSpec`・`Argument`・`ArgumentType`・`Arguments` など） |
+| `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・台帳・使い方の出力・名前の変換）。サブコマンドからは使わない |
+| `cherry.cli.core.config` | 設定（`CliProperties`）とファイル領域の組み立て |
+| `cherry.cli.command` | サブコマンド |
+
+サブコマンドを書くための型（`core`・`core.argument`）とサブコマンドは、`core.runner`・`core.config` に依存しません。パッケージの間に循環も作りません。これは `PackageDependencyArchTest` で検査します。
 
 ## 設定（`cli.*`）
 

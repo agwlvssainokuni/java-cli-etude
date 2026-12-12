@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.config;
 
 import cherry.filespace.config.TransferAction;
 import java.util.List;

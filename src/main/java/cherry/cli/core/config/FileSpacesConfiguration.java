@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.config;
 
-import cherry.cli.core.CliProperties.FileSpaceProperties;
-import cherry.cli.core.CliProperties.RunSpaceProperties;
-import cherry.cli.core.CliProperties.SharedSpaceProperties;
-import cherry.cli.core.CliProperties.TransferProperties;
+import cherry.cli.core.config.CliProperties.FileSpaceProperties;
+import cherry.cli.core.config.CliProperties.RunSpaceProperties;
+import cherry.cli.core.config.CliProperties.SharedSpaceProperties;
+import cherry.cli.core.config.CliProperties.TransferProperties;
 import cherry.filespace.FileSpaces;
 import cherry.filespace.config.BaseDirectory;
 import cherry.filespace.config.FileSpacesConfig;
@@ -40,7 +40,7 @@ import org.springframework.context.annotation.Configuration;
  * ファイル領域の設定（{@code cli.file-space.*}）から、基盤の {@link FileSpaces} の Bean を作る。
  *
  * <p>ファイル領域の設定は必須で、{@code cli.file-space.base-directory} がなければ起動に失敗する。
- * 設定の誤りも起動時に例外になり、CLI は {@link ExitStatus#ERROR} で終わる。
+ * 設定の誤りも起動時に例外になり、CLI は {@link cherry.cli.core.ExitStatus#ERROR} で終わる。
  */
 @Configuration(proxyBeanMethods = false)
 public class FileSpacesConfiguration {
