@@ -59,7 +59,7 @@ public final class ArgumentType<T> {
     /** 日時（ISO 8601 の {@code yyyy-MM-ddTHH:mm:ss}）。 */
     public static final ArgumentType<LocalDateTime> DATE_TIME = of("yyyy-MM-ddTHH:mm:ss", LocalDateTime::parse);
 
-    /** 文字コード（{@link Charset#forName}）。正規名で書く（{@link Charset#name}）。 */
+    /** 文字コード（{@link Charset#forName}）。正規名で書く（{@link Charset#name()}）。 */
     public static final ArgumentType<Charset> CHARSET = of("文字コード", Charset::forName, Charset::name);
 
     /** 列挙型の型。{@link Arguments#getEnum} で型を照合できるよう、列挙型ごとに 1 つにする。 */
