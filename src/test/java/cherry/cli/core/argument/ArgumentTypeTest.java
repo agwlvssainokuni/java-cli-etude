@@ -129,4 +129,11 @@ class ArgumentTypeTest {
                 .hasMessage("引数 v の値を変換できません")
                 .cause().hasMessage("型 壊れた型 の変換の関数が null を返しました（null を返してはならない）");
     }
+
+    @Test
+    void parseReturnsConvertedValue() {
+        assertThat(ArgumentType.INTEGER.parse("12")).isEqualTo(12);
+        assertThat(ArgumentType.enumOf(TestArguments.Mode.class).parse("dry-run")).isEqualTo(TestArguments.Mode.DRY_RUN);
+        assertThat(ArgumentType.listOf(ArgumentType.STRING).parse("a,b")).containsExactly("a", "b");
+    }
 }

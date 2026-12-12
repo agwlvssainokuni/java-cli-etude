@@ -46,6 +46,7 @@ IN-5.3 `asMap()`
 IN-5.4 取り出しの誤り
 IN-5.4.1 定義と違う型で取り出す
 IN-5.5 `getList`・`findList`（リスト）
+IN-5.6 `ArgumentType#parse` を直接呼ぶ
 OU-1 解析した値
 OU-1.1 指定した値を型に変換して返す
 OU-1.2 省略時の値を返す
@@ -89,6 +90,7 @@ C18: IN-3.6 OU-5.1
 C19: IN-2.4.1 IN-3.6 OU-3.1 OU-3.2
 C20: IN-1.1 IN-2.1 IN-3.6 IN-4.4 IN-5.1 OU-1.1 OU-1.6
 C21: IN-1.3 IN-2.1 IN-3.5 IN-3.6 IN-4.1 OU-6.1 OU-6.2
+C22: IN-3.1 IN-3.2 IN-3.6 IN-5.6 OU-1.1
 """)
 head = """
 # マトリクス型 PCL：`ArgumentTypeTest`（値の型）
@@ -124,10 +126,11 @@ tail = """
 - C19: `sharesListTypePerElementType`（`listOf(listOf(STRING))`） — リストの型を要素にはできない（メッセージ全体）
 - C20: `sharesListTypePerElementType`（定数 `files`） — `Argument<List<String>>` の定数で定義し、定数で取り出せる
 - C21: `listElementConverterReturningNullIsProgrammingError` — 要素の変換の関数が `null` を返すと、利用者の誤りではなく `IllegalStateException`
+- C22: `parseReturnsConvertedValue` — 型の変換を直接呼ぶと、変換した値を返す（`INTEGER` の `12`、列挙型の `dry-run`、リストの `a,b`）
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています。9 メソッドで 21 列です。
+- 1 つの `@Test` に入っている独立した検証は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています。10 メソッドで 22 列です。
 - 組み込みの型の変換と書き方は、【他クラス】`ArgumentSpecBuilderTest` の型名のメソッドのパラメータ化テストで確かめています。
 - リストの使い方の表示（`<文字列,...>`）は【他クラス】`UsagePrinterTest` の `showsListArgument` で確かめています。
 - アサーションの弱い列：

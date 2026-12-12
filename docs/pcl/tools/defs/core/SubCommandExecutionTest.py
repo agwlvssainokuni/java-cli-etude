@@ -30,6 +30,7 @@ IN-3.4 `fail-hard`（テスト用。例外を投げる。引数の仕様は既�
 IN-3.5 `throw-error`（テスト用。`Exception` でない `Error`（`AssertionError`）を投げる）
 IN-3.6 `null-type`（テスト用。引数の型の変換の関数が `null` を返す）
 IN-3.7 `secret`（テスト用。秘密の値 `token` を受け取る）
+IN-3.8 `cancellation`（テスト用。実行中の `CommandContext#isCancelled()` を記録する）
 IN-4 サブコマンドの引数
 IN-4.1 仕様どおり
 IN-4.2 仕様にない名前（`nme=x`）
@@ -73,6 +74,7 @@ OU-4.4 `CommandContext#runName()` が指定した値
 OU-4.5 `CommandContext#runName()` が空
 OU-4.6 `CommandContext#name()` がサブコマンド名
 OU-4.7 サブコマンドは、秘密の値を指定した値のまま受け取る
+OU-4.8 中断を受け取っていなければ、`CommandContext#isCancelled()` は `false`
 OU-5 ファイル
 OU-5.1 `output` に行数を書く（機能ID 領域）
 OU-5.2 `dry-run=true` なら `output` に書かない（サブコマンドが `context.dryRun()` を受け取る）
@@ -95,6 +97,7 @@ C14: IN-1.1 IN-1.2 IN-2.1 IN-3.7 IN-4.1 IN-8.1 OU-1.1 OU-2.10 OU-4.7
 C15: IN-1.1 IN-1.2 IN-2.1 IN-3.2 IN-4.1 IN-6.1 IN-7.1 IN-7.2 IN-8.1 OU-1.1 OU-2.11 OU-5.2
 C16: IN-1.1 IN-1.2 IN-2.1 IN-3.2 IN-4.1 IN-6.2 IN-7.1 IN-7.2 IN-8.1 OU-2.11 OU-5.1
 C17: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-6.3 IN-8.1 OU-1.3 OU-3.1
+C18: IN-1.1 IN-1.2 IN-2.1 IN-3.8 IN-8.1 OU-1.1 OU-4.8
 """)
 head = """
 # マトリクス型 PCL：`SubCommandExecutionTest`（サブコマンドの実行）
@@ -106,7 +109,7 @@ head = """
 
 - 実行には、`CliTestSupport` の道具（仕組みが配る `CliTester`）を使います。`cli()` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置いた道具です。`cliWithoutFileSpace()` は設定を付けません。`capture(...)` は、その実行の終了コードと標準出力・標準エラーを返します（ログは標準出力）。
 - アプリケーションの代わりに、自動構成だけを有効にした `TestApplication` と、テスト用のサブコマンドの構成クラス `ProbeCommands` を使います。`hello`・`count-lines` は、事例のサブコマンドと同じ形のテスト用の実装です（仕組みのテストが事例に依存しないため）。
-- `warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外、`throw-error` は `Error`（`AssertionError`）を投げます。`null-type` は、引数の型の変換の関数が `null` を返します。`secret` は、秘密の値 `token` を受け取って記録します。
+- `warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外、`throw-error` は `Error`（`AssertionError`）を投げます。`null-type` は、引数の型の変換の関数が `null` を返します。`secret` は、秘密の値 `token` を受け取って記録します。`cancellation` は、実行中の `isCancelled()` を記録します。
 """
 tail = """
 ## 2. 列（チェック項目）とJUnitテストの対応表
@@ -128,10 +131,11 @@ tail = """
 - C15: `dryRunIsPassedToSubcommandAndLogged`（`dry-run=true`） — 開始のログに（dry-run）と `dry-run=true` を出し、`output` には書かない
 - C16: `dryRunIsPassedToSubcommandAndLogged`（省略） — 開始のログは `dry-run=false` で、`output` に書く
 - C17: `dryRunIsPassedToSubcommandAndLogged`（`hello dry-run=true`） — 宣言していないサブコマンドでは、未定義の引数として 8
+- C18: `reportsNoCancellationDuringNormalRun`（`cancellation`） — 中断を受け取っていない普通の実行では、`isCancelled()` は `false` で、0 で終わる
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。11 メソッドで 17 列です。
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。12 メソッドで 18 列です。
 - 開始・終了のログは、INFO で出ます（このテストは `application.yml` を持たず、Spring Boot の既定のログのレベル INFO で動きます）。事例の `application.yml` の設定で出ることは、事例の `SampleApplicationTest` で確かめています。
 - `Error` は、Runner の `catch (Exception e)` を抜けます。Spring Boot が「Application run failed」として記録し、`IllegalStateException` に包んで投げるので、起動の失敗と同じ経路（`CliLauncher.run` の `catch (RuntimeException e)`）で 8 になります。このとき、Runner の失敗のログと終了のログは出ません（その列では、終了のログ・失敗のログの行に ◯ を付けていません）。
 - 中断のときの実行（割り込み・中断のログ）は、【他クラス】`ShutdownTest`・`ShutdownGuardTest` で確かめています。

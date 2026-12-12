@@ -144,4 +144,12 @@ class SubCommandExecutionTest extends CliTestSupport {
         assertThat(undeclared.exitCode()).isEqualTo(8);
         assertThat(undeclared.err()).contains("未定義の引数です: dry-run");
     }
+
+    @Test
+    void reportsNoCancellationDuringNormalRun() {
+        ProbeCommands.bound.clear();
+        assertThat(run("cancellation")).isZero();
+        // 中断を受け取っていなければ、isCancelled() は false
+        assertThat(ProbeCommands.bound).containsExactly("cancelled:false");
+    }
 }

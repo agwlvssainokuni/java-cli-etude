@@ -111,4 +111,27 @@ class ShutdownGuardTest {
             Runtime.getRuntime().removeShutdownHook(guard.hook());
         }
     }
+
+    @Test
+    void haltsWithErrorWhenInterruptedWhileWaiting() throws InterruptedException {
+        Cancellation cancellation = new Cancellation(new Thread(() -> { }));
+        ShutdownGuard guard = new ShutdownGuard("job", cancellation, Duration.ofSeconds(60), halted::set);
+        boolean[] interruptedAfter = new boolean[1];
+        Thread hook = new Thread(() -> {
+            guard.onShutdown();
+            interruptedAfter[0] = Thread.currentThread().isInterrupted();
+        });
+        hook.start();
+        // 中断を要求して待ち始めたら、フックのスレッドに割り込む
+        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (!cancellation.isRequested() && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        hook.interrupt();
+        hook.join(10_000);
+        // 待つのをやめても 8 で止め、割り込みの印を立て直す
+        assertThat(hook.isAlive()).isFalse();
+        assertThat(halted).hasValue(8);
+        assertThat(interruptedAfter[0]).isTrue();
+    }
 }

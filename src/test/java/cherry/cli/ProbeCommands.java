@@ -236,6 +236,15 @@ class ProbeCommands {
         };
     }
 
+    /** 実行中の中断の要求（{@code CommandContext#isCancelled()}）を記録する。 */
+    @Bean("Cancellation")
+    SubCommand cancellation() {
+        return context -> {
+            bound.add("cancelled:" + context.isCancelled());
+            return ExitStatus.NORMAL;
+        };
+    }
+
     /** 予約した名前 help に当たる Bean。組み込みの help が優先し、呼ばれない。 */
     @Bean("Help")
     SubCommand userHelp() {
