@@ -117,4 +117,15 @@ class UsagePrinterTest {
         printer.print("secret", command("", spec));
         assertThat(printed()).contains(argumentLine("token=<文字列>", "（省略時: ***）トークン")).doesNotContain("abc");
     }
+
+    @Test
+    void showsConstraints() {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .integer("times", 1, "回数").min(1).max(10)
+                .string("code", "コード").matches("[A-Z]{3}")
+                .build();
+        printer.print("limited", command("", spec));
+        assertThat(printed()).contains(argumentLine("times=<整数>", "（省略時: 1、1 以上、10 以下）回数"))
+                .contains(argumentLine("code=<文字列>", "（必須、形 [A-Z]{3}）コード"));
+    }
 }

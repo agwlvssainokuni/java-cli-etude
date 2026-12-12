@@ -16,8 +16,11 @@
 
 package cherry.cli.core.argument;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +42,7 @@ import org.jspecify.annotations.Nullable;
  * @param description 使い方の表示に出す説明
  * @param sensitive 秘密の値か（パスワード・トークンなど）。秘密の値は、記録（{@link Arguments#asMap()}・開始のログ）、
  *     解析の誤りのメッセージ、使い方の省略時の値に出さず、{@value #MASKED} にする
+ * @param constraints 値の制約（解析で、型に変換したあとの値を検査する。省略時の値も合わなければならない）
  */
 public record Argument<T>(
         String name,
@@ -46,7 +50,8 @@ public record Argument<T>(
         boolean required,
         @Nullable T defaultValue,
         String description,
-        boolean sensitive) {
+        boolean sensitive,
+        List<ArgumentConstraint<? super T>> constraints) {
 
     /** 秘密の値の代わりに出す文字列。 */
     public static final String MASKED = "***";
@@ -62,7 +67,9 @@ public record Argument<T>(
      * @param defaultValue 省略時の値
      * @param description 説明
      * @param sensitive 秘密の値か
-     * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
+     * @param constraints 値の制約
+     * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合、
+     *     省略時の値が制約に合わない場合
      */
     public Argument {
         Objects.requireNonNull(name, "name");
@@ -73,6 +80,15 @@ public record Argument<T>(
         }
         if (required && defaultValue != null) {
             throw new IllegalArgumentException("必須の引数に省略時の値は指定できません: " + name);
+        }
+        constraints = List.copyOf(constraints);
+        if (defaultValue != null) {
+            for (ArgumentConstraint<? super T> constraint : constraints) {
+                if (!constraint.accepts(defaultValue)) {
+                    throw new IllegalArgumentException(
+                            "引数 " + name + " の省略時の値が条件（" + constraint.description() + "）に合いません");
+                }
+            }
         }
     }
 
@@ -87,7 +103,42 @@ public record Argument<T>(
      * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
      */
     public Argument(String name, ArgumentType<T> type, boolean required, @Nullable T defaultValue, String description) {
-        this(name, type, required, defaultValue, description, false);
+        this(name, type, required, defaultValue, description, false, List.of());
+    }
+
+    /**
+     * 制約のない定義を作る。
+     *
+     * @param name 引数名
+     * @param type 値の型
+     * @param required 必須か
+     * @param defaultValue 省略時の値
+     * @param description 説明
+     * @param sensitive 秘密の値か
+     * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
+     */
+    public Argument(String name, ArgumentType<T> type, boolean required, @Nullable T defaultValue, String description,
+            boolean sensitive) {
+        this(name, type, required, defaultValue, description, sensitive, List.of());
+    }
+
+    /**
+     * この定義に、値の制約を加えた定義を返す。
+     *
+     * <pre>{@code
+     * static final Argument<Integer> PORT = Argument.required("port", ArgumentType.INTEGER, "ポート")
+     *         .withConstraint("1〜65535", p -> 1 <= p && p <= 65535);
+     * }</pre>
+     *
+     * @param description 制約の説明（使い方と誤りのメッセージに出す）
+     * @param test 値が制約に合うか
+     * @return 制約を加えた定義（ほかは同じ）
+     * @throws IllegalArgumentException 省略時の値が制約に合わない場合
+     */
+    public Argument<T> withConstraint(String description, Predicate<? super T> test) {
+        List<ArgumentConstraint<? super T>> added = new ArrayList<>(constraints);
+        added.add(new ArgumentConstraint<T>(description, test));
+        return new Argument<>(name, type, required, defaultValue, this.description, sensitive, added);
     }
 
     /**
@@ -96,7 +147,7 @@ public record Argument<T>(
      * @return 秘密の値として扱う定義（ほかは同じ）
      */
     public Argument<T> asSensitive() {
-        return new Argument<>(name, type, required, defaultValue, description, true);
+        return new Argument<>(name, type, required, defaultValue, description, true, constraints);
     }
 
     /**

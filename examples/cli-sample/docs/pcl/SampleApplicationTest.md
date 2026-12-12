@@ -3,10 +3,10 @@
 対象：`examples/cli-sample/src/test/java/cherry/cli/example/SampleApplicationTest.java`
 仕様：事例の `README.md`、`Hello`・`CountLines` の Javadoc
 
-事例のアプリケーション（`SampleApplication`）を `CliLauncher` で実際に起動し、事例のサブコマンド `hello`・`count-lines` の振る舞いと、事例の `application.yml` の設定で動くことを確かめます。仕組みそのもの（引数の検証・終了コード・ファイル領域の設定など）は、仕組みのビルドの `CliLauncherTest` で確かめています。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
+事例のアプリケーション（`SampleApplication`）を、仕組みが配るテストの道具 `CliTester` で実際に起動し、事例のサブコマンド `hello`・`count-lines` の振る舞いと、事例の `application.yml` の設定で動くことを確かめます。仕組みそのもの（引数の検証・終了コード・ファイル領域の設定など）は、仕組みのビルドの `CliLauncherTest` で確かめています。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
 
-- `run(...)` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1）を付けて、`CliLauncher.run(SampleApplication.class, ...)` を呼びます。
-- 標準出力・標準エラー・ログは `OutputCaptureExtension` で取り、`capture(...)` でその実行の出力だけを確かめます。ログは標準出力に出ます。
+- `cli()` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1）を付けた `CliTester` を返します。
+- `CliTester#run` は、その実行の終了コードと標準出力・標準エラーを返します。ログは標準出力に出ます。
 
 ## 1. マトリクス型PCL
 
@@ -23,7 +23,7 @@
 | IN | IN-3 | **[`hello` の引数]** |   |   |   |   |   |   |   |   |   |   |   |
 | IN | IN-3.1 | └ 省略（`name=world`・`times=1`） |   | ◯ | ◯ |   |   |   |   |   |   |   |   |
 | IN | IN-3.2 | └ `name=CLI`・`times=3` |   |   |   | ◯ |   |   |   |   |   |   |   |
-| IN | IN-3.3 | └ `times=0`（受け付けない値） |   |   |   |   | ◯ |   |   |   |   |   |   |
+| IN | IN-3.3 | └ `times=0`（制約 `min(1)` に合わない値） |   |   |   |   | ◯ |   |   |   |   |   |   |
 | IN | IN-4 | **[`count-lines` の入力ファイル]** |   |   |   |   |   |   |   |   |   |   |   |
 | IN | IN-4.1 | └ 機能ID 領域に、3 行のファイル |   |   |   |   |   | ◯ |   |   |   |   |   |
 | IN | IN-4.2 | └ 機能ID 領域に、空のファイル |   |   |   |   |   |   | ◯ |   |   |   |   |
@@ -48,7 +48,7 @@
 | OU | OU-2.6 | └ 失敗のログ（サブコマンド名） |   |   |   |   |   |   |   | ◯ |   |   |   |
 | OU | OU-3 | **[標準エラー]** |   |   |   |   |   |   |   |   |   |   |   |
 | OU | OU-3.1 | └ サブコマンドの一覧（名前と説明） | ◯ |   |   |   |   |   |   |   |   |   |   |
-| OU | OU-3.2 | └ `times` の誤りのメッセージ |   |   |   |   | ◯ |   |   |   |   |   |   |
+| OU | OU-3.2 | └ `times` の制約の誤りのメッセージと、制約つきの使い方（`（省略時: 1、1 以上）`） |   |   |   |   | ◯ |   |   |   |   |   |   |
 | OU | OU-4 | **[ファイル]** |   |   |   |   |   |   |   |   |   |   |   |
 | OU | OU-4.1 | └ `output` に行数を書く（機能ID 領域） |   |   |   |   |   | ◯ |   |   |   |   |   |
 | OU | OU-4.2 | └ `output` を UTF-16BE で書く |   |   |   |   |   |   |   |   | ◯ |   |   |
@@ -60,7 +60,7 @@
 - C02: `helloGreetsWithDefaults`（出力） — 省略時の値で `Hello, world!` を 1 回出して 0
 - C03: `helloGreetsWithDefaults`（ログ） — 開始のログに省略時の値を含む引数、終了のログに `NORMAL(0)`
 - C04: `helloRepeatsGivenTimes` — `Hello, CLI!` を 3 回出して 0
-- C05: `helloRejectsNonPositiveTimes` — `times=0` は誤りを標準エラーに出して 8、挨拶は出さない
+- C05: `helloRejectsNonPositiveTimes` — `times=0` は制約に合わない引数の誤りとして、使い方とともに標準エラーに出して 8、挨拶は出さない
 - C06: `countLinesInFunctionSpace`（`file=in.txt`） — 3 と出し、`output` に `3` を書いて 0
 - C07: `countLinesInFunctionSpace`（`file=empty.txt`） — 0 と出し、警告の 4
 - C08: `countLinesInFunctionSpace`（`file=missing.txt`） — 失敗のログを出して 8

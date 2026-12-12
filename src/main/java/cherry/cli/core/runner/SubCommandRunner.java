@@ -25,6 +25,7 @@ import cherry.filespace.FileSpaceManager;
 import cherry.filespace.FileSpaces;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +48,8 @@ import org.springframework.boot.ExitCodeGenerator;
  * </ol>
  * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方（{@link UsagePrinter}）を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
+ *
+ * <p>開始のログには引数（秘密の値は伏せる）を、終了のログには終了状態・終了コード・経過時間を出す。
  *
  * <p>組み込みのサブコマンド {@code help} は、使い方を標準出力に出して {@link ExitStatus#NORMAL} にする
  * （{@code help} は全体の使い方、{@code help <subcommand>} はそのサブコマンドの使い方）。開始・終了のログは出さない。
@@ -118,6 +121,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         }
 
         log.info("サブコマンドを開始します: {} {}", name, arguments.asMap());
+        long started = System.nanoTime();
         ExitStatus status;
         try {
             status = run(name, command, arguments);
@@ -125,8 +129,18 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             log.error("サブコマンドが失敗しました: {}", name, e);
             status = ExitStatus.ERROR;
         }
-        log.info("サブコマンドを終了します: {} {}({})", name, status, status.code());
+        log.info("サブコマンドを終了します: {} {}({}) {}", name, status, status.code(), elapsed(started));
         return status;
+    }
+
+    /**
+     * 開始からの経過時間を、秒で小数点以下 3 桁まで書く（例：{@code 1.234s}）。
+     *
+     * @param started 開始の時刻（{@link System#nanoTime()}）
+     * @return 経過時間
+     */
+    private static String elapsed(long started) {
+        return String.format(Locale.ROOT, "%.3fs", (System.nanoTime() - started) / 1_000_000_000.0);
     }
 
     /**

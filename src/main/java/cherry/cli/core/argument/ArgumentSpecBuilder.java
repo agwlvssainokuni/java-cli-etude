@@ -22,6 +22,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /** {@link ArgumentSpec} のビルダー（{@link ArgumentSpec#builder()} で得る）。引数は加えた順に使い方に出す。 */
@@ -117,7 +119,76 @@ public final class ArgumentSpecBuilder {
 
     private static <T> Argument<T> withoutRequired(Argument<T> argument) {
         return new Argument<>(argument.name(), argument.type(), false, null, argument.description(),
-                argument.sensitive());
+                argument.sensitive(), argument.constraints());
+    }
+
+    /**
+     * 直前に加えた整数・10 進数の引数に、下限（その値を含む）を付ける。下限より小さい値は、引数の誤りになる。
+     *
+     * @param minimum 下限
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数が整数・10 進数でない場合
+     * @throws IllegalArgumentException 省略時の値が下限より小さい場合
+     */
+    public ArgumentSpecBuilder min(long minimum) {
+        return constrainNumber("min()", minimum + " 以上", value -> value.compareTo(BigDecimal.valueOf(minimum)) >= 0);
+    }
+
+    /**
+     * 直前に加えた整数・10 進数の引数に、上限（その値を含む）を付ける。上限より大きい値は、引数の誤りになる。
+     *
+     * @param maximum 上限
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数が整数・10 進数でない場合
+     * @throws IllegalArgumentException 省略時の値が上限より大きい場合
+     */
+    public ArgumentSpecBuilder max(long maximum) {
+        return constrainNumber("max()", maximum + " 以下", value -> value.compareTo(BigDecimal.valueOf(maximum)) <= 0);
+    }
+
+    /**
+     * 直前に加えた文字列の引数に、形（正規表現。値の全体が一致する）を付ける。一致しない値は、引数の誤りになる。
+     *
+     * @param regex 正規表現
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数が文字列でない場合
+     * @throws IllegalArgumentException 省略時の値が一致しない場合
+     */
+    public ArgumentSpecBuilder matches(String regex) {
+        Pattern pattern = Pattern.compile(regex);
+        Argument<?> argument = lastFor("matches()");
+        if (argument.type() != ArgumentType.STRING) {
+            throw new IllegalStateException("matches() は文字列の引数だけに付けられます: " + argument.name());
+        }
+        return replaceLast(constrain(argument, "形 " + regex,
+                value -> pattern.matcher((String) value).matches()));
+    }
+
+    private ArgumentSpecBuilder constrainNumber(String method, String description, Predicate<BigDecimal> test) {
+        Argument<?> argument = lastFor(method);
+        ArgumentType<?> type = argument.type();
+        if (type != ArgumentType.INTEGER && type != ArgumentType.LONG && type != ArgumentType.DECIMAL) {
+            throw new IllegalStateException(method + " は整数・10 進数の引数だけに付けられます: " + argument.name());
+        }
+        return replaceLast(constrain(argument, description, value -> test.test(new BigDecimal(value.toString()))));
+    }
+
+    private Argument<?> lastFor(String method) {
+        Argument<?> argument = last;
+        if (argument == null) {
+            throw new IllegalStateException(method + " の前に引数を加えてください");
+        }
+        return argument;
+    }
+
+    private ArgumentSpecBuilder replaceLast(Argument<?> argument) {
+        arguments.put(argument.name(), argument);
+        last = argument;
+        return this;
+    }
+
+    private static <T> Argument<T> constrain(Argument<T> argument, String description, Predicate<Object> test) {
+        return argument.withConstraint(description, test);
     }
 
     /**

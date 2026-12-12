@@ -91,6 +91,21 @@ final class ArgumentParser {
         if (converted == null) {
             throw new IllegalStateException("引数 " + argument.name() + " の値を変換できません", argument.type().nullResult());
         }
+        checkConstraints(argument, converted, value);
         return converted;
+    }
+
+    /** 変換した値が、引数の制約に合うかを調べる。合わなければ、最初の制約を引数の誤りとして報告する。 */
+    private static <T> void checkConstraints(Argument<T> argument, Object converted, String value)
+            throws ArgumentException {
+        @SuppressWarnings("unchecked") // converted は argument の型で変換した値
+        T typed = (T) converted;
+        for (ArgumentConstraint<? super T> constraint : argument.constraints()) {
+            if (!constraint.accepts(typed)) {
+                String shown = argument.sensitive() ? "（秘密の値のため表示しない）" : ": " + value;
+                throw new ArgumentException(
+                        "引数 " + argument.name() + " の値が条件（" + constraint.description() + "）に合いません" + shown);
+            }
+        }
     }
 }

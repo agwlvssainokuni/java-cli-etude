@@ -476,4 +476,71 @@ class ArgumentSpecTest {
         assertThatThrownBy(() -> ArgumentSpec.builder().sensitive())
                 .isInstanceOf(IllegalStateException.class).hasMessage("sensitive() の前に引数を加えてください");
     }
+
+    @Test
+    void constrainsNumbersWithMinAndMax() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .integer("times", 1, "回数").min(1).max(10)
+                .longValue("size", "サイズ").optional().min(0)
+                .decimal("rate", new BigDecimal("0.5"), "率").max(1)
+                .build();
+        assertThat(spec.parse(List.of("times=10", "size=0", "rate=1")).getInteger("times")).isEqualTo(10);
+        assertThatThrownBy(() -> spec.parse(List.of("times=0")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 times の値が条件（1 以上）に合いません: 0");
+        assertThatThrownBy(() -> spec.parse(List.of("times=11")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 times の値が条件（10 以下）に合いません: 11");
+        assertThatThrownBy(() -> spec.parse(List.of("size=-1")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 size の値が条件（0 以上）に合いません: -1");
+        assertThatThrownBy(() -> spec.parse(List.of("rate=1.5")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 rate の値が条件（1 以下）に合いません: 1.5");
+    }
+
+    @Test
+    void constrainsStringWithPattern() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().string("code", "コード").matches("[A-Z]{3}").build();
+        assertThat(spec.parse(List.of("code=ABC")).getString("code")).isEqualTo("ABC");
+        // 値の全体が一致しなければならない
+        assertThatThrownBy(() -> spec.parse(List.of("code=ABCD")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 code の値が条件（形 [A-Z]{3}）に合いません: ABCD");
+    }
+
+    @Test
+    void constrainsWithCustomPredicate() throws ArgumentException {
+        Argument<Integer> port = Argument.required("port", ArgumentType.INTEGER, "ポート")
+                .withConstraint("1〜65535", p -> 1 <= p && p <= 65535);
+        ArgumentSpec spec = ArgumentSpec.builder().add(port).build();
+        assertThat(spec.parse(List.of("port=8080")).get(port)).isEqualTo(8080);
+        assertThatThrownBy(() -> spec.parse(List.of("port=0")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 port の値が条件（1〜65535）に合いません: 0");
+    }
+
+    @Test
+    void rejectsDefaultValueViolatingConstraint() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().integer("times", 0, "回数").min(1))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("引数 times の省略時の値が条件（1 以上）に合いません");
+        assertThatThrownBy(() -> Argument.optional("n", ArgumentType.INTEGER, 0, "").withConstraint("正の数", n -> n > 0))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("引数 n の省略時の値が条件（正の数）に合いません");
+    }
+
+    @Test
+    void rejectsMisplacedConstraints() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().min(1))
+                .isInstanceOf(IllegalStateException.class).hasMessage("min() の前に引数を加えてください");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("s", "").max(1))
+                .isInstanceOf(IllegalStateException.class).hasMessage("max() は整数・10 進数の引数だけに付けられます: s");
+        assertThatThrownBy(() -> ArgumentSpec.builder().integer("i", "").matches("[0-9]+"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("matches() は文字列の引数だけに付けられます: i");
+    }
+
+    @Test
+    void keepsConstraintsWithOptionalAndSensitive() {
+        ArgumentSpec spec = ArgumentSpec.builder().integer("pin", "暗証番号").min(1000).optional().sensitive().build();
+        Argument<?> pin = spec.argument("pin").orElseThrow();
+        assertThat(pin.constraints()).extracting(ArgumentConstraint::description).containsExactly("1000 以上");
+        assertThat(pin.required()).isFalse();
+        // 秘密の値は、制約の誤りのメッセージにも出さない
+        assertThatThrownBy(() -> spec.parse(List.of("pin=12")))
+                .isInstanceOf(ArgumentException.class)
+                .hasMessage("引数 pin の値が条件（1000 以上）に合いません（秘密の値のため表示しない）");
+    }
 }

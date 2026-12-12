@@ -18,6 +18,7 @@ package cherry.cli.core.runner;
 
 import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.Argument;
+import cherry.cli.core.argument.ArgumentConstraint;
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,9 @@ final class UsagePrinter {
         for (Argument<?> argument : arguments) {
             String note = argument.required() ? "必須"
                     : argument.displayedDefaultValue().map(value -> "省略時: " + value).orElse("任意");
+            for (ArgumentConstraint<?> constraint : argument.constraints()) {
+                note += "、" + constraint.description();
+            }
             out.printf("  %-24s （%s）%s%n", argument.name() + "=<" + argument.type().displayName() + ">", note,
                     argument.description());
         }

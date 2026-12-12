@@ -27,6 +27,7 @@ java -jar <アプリケーションの jar> [--spring.prop=value ...] <subcomman
 - `--` で始まる引数は Spring Boot のパラメータ（`--aaa.bbb=ccc`）です。位置はどこでもかまいません。
 - それ以外の引数のうち、先頭がサブコマンド名（kebab-case）、残りがサブコマンドの引数（`name=value`）です。
 - 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
+- 開始のログには引数（秘密の値は `***`）を、終了のログには終了状態・終了コード・経過時間（例：`NORMAL(0) 1.234s`）を出します。
 - 組み込みの `help` は、使い方を標準出力に出して `0` で終わります。`help` は全体の使い方とサブコマンドの一覧、`help <subcommand>` はそのサブコマンドの引数です。`help` は予約した名前で、Bean 名 `Help` のサブコマンドは呼べません。
 
 ```sh
@@ -49,7 +50,7 @@ java -jar build/libs/cli-sample.jar \
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation("cherry.cli:java-cli-etude")
-    testImplementation(testFixtures("cherry.cli:java-cli-etude"))   // ArchUnit のルール（CliArchRules）
+    testImplementation(testFixtures("cherry.cli:java-cli-etude"))   // テストの道具（CliTester）と ArchUnit のルール（CliArchRules）
 }
 ```
 
@@ -66,6 +67,18 @@ public class MyApplication {
 - ファイル領域の設定（`cli.file-space.*`）は必須です。仕組みには既定値がないので、アプリケーションの `application.yml` などで指定します。
 - CLI として静かに動かすための設定（バナーを出さない、Web として起動しない、ログのレベル）は、アプリケーションの `application.yml` に書きます（事例を参照）。
 - testFixtures の `CliArchRules.NO_INTERNAL_ACCESS` は、アプリケーションのクラスが仕組みの内部（`core.runner`・`core.config`）に依存しないことを検査する ArchUnit のルールです。
+- testFixtures の `CliTester` は、アプリケーションを実際に起動して、終了コードと、その実行の標準出力・標準エラー（ログを含む）を取るテストの道具です。
+
+```java
+@TempDir Path baseDir;
+
+@Test
+void greets() {
+    CliResult result = CliTester.of(MyApplication.class).baseDirectory(baseDir).run("hello", "name=CLI");
+    assertThat(result.exitCode()).isZero();
+    assertThat(result.out()).contains("Hello, CLI!");
+}
+```
 
 ## サブコマンドの作り方
 
@@ -73,6 +86,14 @@ public class MyApplication {
 次の例は、事例の `count-lines`（`examples/cli-sample`）です。
 引数は `ArgumentSpec.builder()` の型名のメソッドで定義し、型名のゲッターで名前を指定して取り出します。
 型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
+値の範囲や形は、直後に制約を付けて宣言します。制約に合わない値は、引数の誤り（`8`）になり、使い方に制約が出ます。省略時の値も制約に合わなければなりません。
+
+| 制約 | 付けられる型 | 例 |
+|---|---|---|
+| `min(下限)`・`max(上限)` | 整数・10 進数 | `.integer("times", 1, "回数").min(1).max(10)` |
+| `matches(正規表現)` | 文字列（値の全体が一致） | `.string("code", "コード").matches("[A-Z]{3}")` |
+| `Argument#withConstraint(説明, 条件)` | すべて（定数で宣言する場合） | `Argument.required("port", ArgumentType.INTEGER, "ポート").withConstraint("1〜65535", p -> 1 <= p && p <= 65535)` |
+
 パスワードやトークンなどの秘密の値は、直後に `sensitive()` を付けます（`optional()` の前でも後でもよい）。開始のログ（`asMap()`）、解析の誤りのメッセージ、使い方の省略時の値に、値の代わりに `***` を出します。取り出す値は、指定した値のままです。
 
 ```java
@@ -172,6 +193,7 @@ java -jar build/libs/cli-sample.jar \
 | `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・台帳・使い方の出力・名前の変換・自動構成）。サブコマンドからは使わない |
 | `cherry.cli.core.config` | 設定（`CliProperties`）とファイル領域の組み立て（自動構成）。サブコマンドからは使わない |
 | `cherry.cli.core.archunit` | 利用側に配る ArchUnit のルール（testFixtures） |
+| `cherry.cli.core.testing` | 利用側に配るテストの道具（`CliTester`。testFixtures） |
 
 サブコマンドを書くための型（`core`・`core.argument`）は、`core.runner`・`core.config` に依存しません。パッケージの間に循環も作りません。これは `PackageDependencyArchTest` で検査します。
 

@@ -23,7 +23,7 @@ IN-2.1 起動（`core` の `CliLauncher`）
 IN-2.2 基盤の設定を組み立てる（`core.config` の `FileSpacesConfiguration`。`Path#of` を使う）
 IN-2.3 窓口を開いて閉じる（`core.runner` の `SubCommandRunner`）
 IN-2.4 そのほか（`core` のサブコマンドを書くための型、`core.argument` の引数、`core.runner` の台帳・使い方の出力・文脈・名前の変換・自動構成）
-IN-2.5 利用側に配るルール（testFixtures の `core.archunit.CliArchRules`）
+IN-2.5 利用側に配るもの（testFixtures の `core.archunit.CliArchRules`・`core.testing.CliTester`）
 IN-3 ルール
 IN-3.1 基盤が配る `FileSpaceArchRules.NO_DIRECT_FILE_ACCESS`
 OU-1 検査の結果
@@ -49,7 +49,7 @@ tail = """
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - `@ArchTest` のルールは、取り込んだクラス全体に 1 回だけ当てる検証なので、1 列にしています。対象のクラスは、ルールが何を検査しているかを読めるように行に分けました。
-- `DoNotIncludeTests` が外すのは test のクラスだけで、testFixtures のクラス（`CliArchRules`）は対象に入ります（IN-2.5）。
+- `DoNotIncludeTests` が外すのは test のクラスだけで、testFixtures のクラス（`CliArchRules`・`CliTester`・`CliResult`）は対象に入ります（IN-2.5）。
 - ルールが禁じるのは、ファイル API の型（`Files`・`File`・`FileInputStream`・`FileChannel`・`FileSystems` など）への依存と、`Path#toFile`・`Path#toRealPath` の呼び出しです。`FileSpacesConfiguration` が基底ディレクトリのパスを `Path#of` で作ることは、違反になりません。
 - 事例のサブコマンド（`examples/cli-sample`）には、事例のビルドの `ArchitectureTest` が同じルールを当てています。
 - このクラスでは ◯ が付かない行：

@@ -33,8 +33,14 @@ IN-2.4.4 予約した名前 `run-name` を `runName` 以外で定義
 IN-2.4.5 引数を加える前に `optional()`
 IN-2.4.6 必須でない引数の直後に `optional()`（省略時の値あり・`optional()` の重ね掛け）
 IN-2.4.7 引数を加える前に `sensitive()`
+IN-2.4.8 省略時の値が制約に合わない
+IN-2.4.9 制約を付けられない（引数を加える前、型が違う）
 IN-2.5 規則に合う名前（英字で始まり、英数字・`.`・`_`・`-` からなる）
 IN-2.6 秘密の値（`sensitive()`）
+IN-2.7 値の制約
+IN-2.7.1 下限・上限（`min`・`max`）
+IN-2.7.2 形（`matches`）
+IN-2.7.3 独自の制約（`Argument#withConstraint`）
 IN-3 値の型（`ArgumentType`）
 IN-3.1 `STRING`
 IN-3.2 `INTEGER`
@@ -62,6 +68,8 @@ IN-4.9 名前が空（`=x`）
 IN-4.10 仕様にない名前
 IN-4.11 同じ名前を 2 回
 IN-4.12 列挙値を定数名の形で指定（アンダースコア区切り。`DRY_RUN`・`dry_run`）
+IN-4.13 制約に合う値（境界の値を含む）
+IN-4.14 制約に合わない値
 IN-5 値の取り出し方
 IN-5.1 `get(Argument)`
 IN-5.2 `find(Argument)`
@@ -106,6 +114,7 @@ OU-2.5 メッセージ：必須の引数がない（引数名）
 OU-2.6 メッセージ：型として解釈できない（引数名・型の名前・値）
 OU-2.7 メッセージ：欠けた必須の引数を、すべて定義した順に並べる
 OU-2.8 メッセージ：秘密の値は、値を出さない
+OU-2.9 メッセージ：条件（制約の説明）に合わない（引数名・値）
 OU-3 定義の誤り
 OU-3.1 `IllegalArgumentException` になる
 OU-3.2 `IllegalStateException` になる（`optional()` の誤り）
@@ -114,6 +123,8 @@ OU-3.4 メッセージ：予約した名前
 OU-3.5 メッセージ：引数名（`optional()` の誤り）
 OU-3.6 メッセージ：名前が規則に合わない（引数名）
 OU-3.7 メッセージ：`sensitive()` の前に引数がない
+OU-3.8 メッセージ：省略時の値が条件に合わない（引数名・制約の説明）
+OU-3.9 メッセージ：制約を付けられない（メソッド名・引数名）
 OU-4 取り出しの誤り
 OU-4.1 `IllegalArgumentException` になる
 OU-4.2 `IllegalStateException` になる（値がない）
@@ -128,6 +139,7 @@ OU-5.4 `ArgumentSpec.none()` と同じインスタンス
 OU-5.5 `acceptsRunName()` が宣言の有無を返す
 OU-5.6 `enumOf` は同じ列挙型に同じインスタンスを返す
 OU-5.7 `sensitive()` と `optional()` は、どちらの順で付けても両方が効く
+OU-5.8 制約は、`optional()`・`sensitive()` のあとも残る
 OU-6 報告する誤り
 OU-6.1 先に指定された引数の誤りだけを報告する
 OU-6.2 必須の引数の欠落より、指定された引数の誤りを報告する
@@ -242,6 +254,22 @@ extra = [
     ("IN-1.2 IN-2.1 IN-2.6 IN-3.2 IN-4.7 OU-2.1 OU-2.8", "`hidesSensitiveValueInParseError`（`pin=secret-1`） — 解析の誤りのメッセージに、秘密の値を出さない（メッセージ全体）"),
     ("IN-1.2 IN-2.3 IN-2.6 OU-5.2 OU-5.7", "`combinesSensitiveWithOptionalInEitherOrder` — `sensitive().optional()` と `optional().sensitive()` のどちらでも、秘密で任意になる"),
     ("IN-2.4.7 OU-3.2 OU-3.7", "`rejectsSensitiveBeforeAnyArgument` — 引数を加える前に `sensitive()` は呼べない（メッセージ全体）"),
+    ("IN-1.2 IN-2.2 IN-2.3 IN-2.7.1 IN-3.2 IN-3.3 IN-3.4 IN-4.13 IN-5.3 OU-1.1", "`constrainsNumbersWithMinAndMax`（`times=10`・`size=0`・`rate=1`） — 境界の値は制約に合い、取り出せる"),
+    ("IN-1.2 IN-2.2 IN-2.7.1 IN-3.2 IN-4.14 OU-2.1 OU-2.9", "`constrainsNumbersWithMinAndMax`（`times=0`） — 下限 `1 以上` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.2 IN-2.7.1 IN-3.2 IN-4.14 OU-2.1 OU-2.9", "`constrainsNumbersWithMinAndMax`（`times=11`） — 上限 `10 以下` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.3 IN-2.7.1 IN-3.3 IN-4.14 OU-2.1 OU-2.9", "`constrainsNumbersWithMinAndMax`（`size=-1`） — 整数（`long`）の下限 `0 以上` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.2 IN-2.7.1 IN-3.4 IN-4.14 OU-2.1 OU-2.9", "`constrainsNumbersWithMinAndMax`（`rate=1.5`） — 10 進数の上限 `1 以下` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.1 IN-2.7.2 IN-3.1 IN-4.13 IN-5.3 OU-1.1", "`constrainsStringWithPattern`（`code=ABC`） — 形 `[A-Z]{3}` に一致し、取り出せる"),
+    ("IN-1.2 IN-2.1 IN-2.7.2 IN-3.1 IN-4.14 OU-2.1 OU-2.9", "`constrainsStringWithPattern`（`code=ABCD`） — 値の全体が一致しないので誤り（メッセージ全体）"),
+    ("IN-1.1 IN-2.1 IN-2.7.3 IN-3.2 IN-4.13 IN-5.1 OU-1.1", "`constrainsWithCustomPredicate`（`port=8080`） — 独自の制約に合い、定数で取り出せる"),
+    ("IN-1.1 IN-2.1 IN-2.7.3 IN-3.2 IN-4.14 OU-2.1 OU-2.9", "`constrainsWithCustomPredicate`（`port=0`） — 独自の制約 `1〜65535` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.2 IN-2.4.8 IN-2.7.1 OU-3.1 OU-3.8", "`rejectsDefaultValueViolatingConstraint`（`integer(\"times\", 0, ...).min(1)`） — 省略時の値が下限に合わないので、定義できない（メッセージ全体）"),
+    ("IN-2.2 IN-2.4.8 IN-2.7.3 OU-3.1 OU-3.8", "`rejectsDefaultValueViolatingConstraint`（`withConstraint`） — 省略時の値が独自の制約に合わないので、定義できない（メッセージ全体）"),
+    ("IN-2.4.9 OU-3.2 OU-3.9", "`rejectsMisplacedConstraints`（先頭で `min()`） — 引数を加える前には付けられない（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.9 IN-3.1 OU-3.2 OU-3.9", "`rejectsMisplacedConstraints`（文字列に `max()`） — 整数・10 進数の引数だけに付けられる（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.9 IN-3.2 OU-3.2 OU-3.9", "`rejectsMisplacedConstraints`（整数に `matches()`） — 文字列の引数だけに付けられる（メッセージ全体）"),
+    ("IN-1.2 IN-2.3 IN-2.6 IN-2.7.1 OU-5.8", "`keepsConstraintsWithOptionalAndSensitive`（定義） — `min(1000).optional().sensitive()` のあとも、制約 `1000 以上` が残り、任意になる"),
+    ("IN-1.2 IN-2.3 IN-2.6 IN-2.7.1 IN-3.2 IN-4.14 OU-2.1 OU-2.8 OU-2.9", "`keepsConstraintsWithOptionalAndSensitive`（`pin=12`） — 秘密の値は、制約の誤りのメッセージにも出さない（メッセージ全体）"),
 ]
 mapping = []
 for n, (marks, text) in enumerate(extra, start=63):
@@ -329,7 +357,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。32 メソッドで 90 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
+- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。38 メソッドで 106 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
 - 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63）、省略時の値ありの形と、その書き方（C64）、`optional()`（C65）、変換できない値（C66）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値を確かめていません。
 - 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C67〜C70 で確かめています。
 - 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C64 で、独自の型（書き方の関数なし・あり）を C73〜C76 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。
@@ -340,6 +368,7 @@ tail = """
   - C20・C57：例外の型だけを確かめ、メッセージを確かめていません。
   - C27・C28・C47・C49・C51・C53：例外の型だけを確かめ、メッセージを確かめていません。
   - C22・C32・C62：重複のメッセージは「重複」を含むことだけを確かめ、引数名を確かめていません。
+- 値の制約（`min`・`max`・`matches`・`withConstraint`）は、型に変換したあとの値を検査し、合わない値を引数の誤りにします（C91〜C106）。使い方に制約を出すことは【他クラス】`UsagePrinterTest` の `showsConstraints` で、事例の `hello`（`min(1)`）で使い方つきの誤りになることは、事例の `SampleApplicationTest` の `helloRejectsNonPositiveTimes` で確かめています。
 - 秘密の値（`sensitive()`）は、記録（`asMap()`）と解析の誤りのメッセージに出さないことをここで確かめています。使い方の省略時の値に出さないことは【他クラス】`UsagePrinterTest` の `masksSensitiveDefaultValue` で、開始のログに出さないことは【他クラス】`CliLauncherTest` の `masksSensitiveArgumentsInLogs` で確かめています。
 - このクラスでは ◯ が付かない行：ありません。
 - 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliLauncherTest` の `returnsErrorOnInvalidArguments`・`rejectsRunNameNotAcceptedOrInvalid` で確かめています。実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは、【他クラス】`CliLauncherTest` の `returnsWarningAndBindsFunctionIdAndRunName` で確かめています。

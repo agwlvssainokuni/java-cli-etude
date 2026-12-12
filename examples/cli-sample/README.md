@@ -20,7 +20,7 @@ includeBuild("../..")
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation("cherry.cli:java-cli-etude")
-    testImplementation(testFixtures("cherry.cli:java-cli-etude"))                 // CliArchRules
+    testImplementation(testFixtures("cherry.cli:java-cli-etude"))                 // CliTester・CliArchRules
     testImplementation(testFixtures("cherry.filespace:java-file-space-manager"))  // FileSpaceArchRules
 }
 ```
@@ -30,7 +30,7 @@ dependencies {
 | クラス（`cherry.cli.example`） | 役割 |
 |---|---|
 | `SampleApplication` | 起動（`CliLauncher.run`） |
-| `command.Hello` | `hello`：挨拶を出す（`name`・`times`） |
+| `command.Hello` | `hello`：挨拶を出す（`name`・`times`。`times` は制約 `min(1)`） |
 | `command.CountLines` | `count-lines`：ファイルの行数を数える（`file`・`output`・`encoding`・`run-name`） |
 
 ## ビルドと実行
@@ -60,7 +60,7 @@ java -jar build/libs/cli-sample.jar \
 
 | テスト | 内容 |
 |---|---|
-| `SampleApplicationTest` | `hello`・`count-lines` を、`CliLauncher` で実際に起動して確かめる |
+| `SampleApplicationTest` | `hello`・`count-lines` を、仕組みが配る `CliTester` で実際に起動して確かめる |
 | `ApplicationYmlTest` | `application.yml` の既定値 |
 | `ArchitectureTest` | ファイル API を直接使わない（`FileSpaceArchRules`）、仕組みの内部を使わない（`CliArchRules`） |
 

@@ -33,7 +33,7 @@ public class Hello implements SubCommand {
 
     private static final ArgumentSpec SPEC = ArgumentSpec.builder()
             .string("name", "world", "挨拶する相手")
-            .integer("times", 1, "繰り返す回数（1 以上）")
+            .integer("times", 1, "繰り返す回数").min(1)
             .build();
 
     @Override
@@ -50,10 +50,6 @@ public class Hello implements SubCommand {
     public ExitStatus execute(CommandContext context) {
         Arguments args = context.arguments();
         int times = args.getInteger("times");
-        if (times < 1) {
-            System.err.println("times は 1 以上にしてください: " + times);
-            return ExitStatus.ERROR;
-        }
         for (int i = 0; i < times; i++) {
             System.out.println("Hello, " + args.getString("name") + "!");
         }

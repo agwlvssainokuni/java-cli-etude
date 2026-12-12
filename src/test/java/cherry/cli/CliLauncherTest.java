@@ -347,7 +347,7 @@ class CliLauncherTest {
         // 開始のログには、指定した引数と省略時の値を、終了のログには、終了状態と終了コードを出す
         Result normal = capture(output, "hello", "name=CLI");
         assertThat(normal.out()).contains("サブコマンドを開始します: hello {name=CLI, times=1}")
-                .contains("サブコマンドを終了します: hello NORMAL(0)");
+                .containsPattern("サブコマンドを終了します: hello NORMAL\\(0\\) \\d+\\.\\d{3}s");
 
         Result warning = capture(output, "warn", "run-name=run-1");
         assertThat(warning.out()).contains("サブコマンドを開始します: warn {run-name=run-1}")
