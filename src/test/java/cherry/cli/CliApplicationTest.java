@@ -16,19 +16,22 @@
 
 package cherry.cli;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import cherry.cli.core.ArgumentSpec;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
-import static org.assertj.core.api.Assertions.assertThat;
-
 import cherry.filespace.ExecutionContext;
+import cherry.filespace.FileSpaceManager;
+import cherry.filespace.SpacePath;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -74,6 +77,18 @@ class CliApplicationTest {
             };
         }
 
+        /** 共用領域 exchange にファイルを書き、それを機能ID other の領域へ copy する。 */
+        @Bean("Share")
+        SubCommand share() {
+            return context -> {
+                FileSpaceManager manager = context.fileSpaceManager();
+                SpacePath shared = manager.sharedSpace("exchange").path("a.txt");
+                manager.write(shared, "shared".getBytes(StandardCharsets.UTF_8), true);
+                manager.copy(shared, manager.space("other").path("a.txt"));
+                return ExitStatus.NORMAL;
+            };
+        }
+
         @Bean("NotCommand")
         String notCommand() {
             return "x";
@@ -91,6 +106,36 @@ class CliApplicationTest {
     /** ファイル領域の設定を付けずに実行する（application.yml の既定値 clidata が使われる）。 */
     private static int runWithoutFileSpace(String... args) {
         return CliApplication.run(new Class<?>[] {CliApplication.class, ProbeCommands.class}, args);
+    }
+
+    /**
+     * 1 回の実行の終了コードと、その実行で出た標準出力・標準エラー。ログは標準出力に出る。
+     *
+     * <p>{@link CapturedOutput} はテストメソッドの中で出力を積み重ねるので、実行の前後の差分を取り、
+     * どの実行の出力かを区別する。
+     */
+    private record Result(int exitCode, String out, String err) {
+
+        String all() {
+            return out + err;
+        }
+    }
+
+    /** {@link #run} で実行し、その実行の出力を取る。 */
+    private Result capture(CapturedOutput output, String... args) {
+        return captureOf(output, () -> run(args));
+    }
+
+    /** {@link #runWithoutFileSpace} で実行し、その実行の出力を取る。 */
+    private static Result captureWithoutFileSpace(CapturedOutput output, String... args) {
+        return captureOf(output, () -> runWithoutFileSpace(args));
+    }
+
+    private static Result captureOf(CapturedOutput output, IntSupplier action) {
+        int out = output.getOut().length();
+        int err = output.getErr().length();
+        int exitCode = action.getAsInt();
+        return new Result(exitCode, output.getOut().substring(out), output.getErr().substring(err));
     }
 
     @Test
@@ -119,15 +164,23 @@ class CliApplicationTest {
 
     @Test
     void rejectsRunNameNotAcceptedOrInvalid(CapturedOutput output) {
-        assertThat(run("hello", "run-name=run-1")).isEqualTo(8);
-        assertThat(output.getErr()).contains("未定義の引数です: run-name");
-        assertThat(run("warn", "run-name=a/b")).isEqualTo(8);
-        assertThat(run("warn", "run-name=")).isEqualTo(8);
-        assertThat(output.getErr()).contains("実行識別名 として解釈できません").contains("run-name=<実行識別名>");
+        Result notAccepted = capture(output, "hello", "run-name=run-1");
+        assertThat(notAccepted.exitCode()).isEqualTo(8);
+        assertThat(notAccepted.err()).contains("未定義の引数です: run-name");
+
+        Result slash = capture(output, "warn", "run-name=a/b");
+        assertThat(slash.exitCode()).isEqualTo(8);
+        assertThat(slash.err()).contains("引数 run-name の値を 実行識別名 として解釈できません: a/b")
+                .contains("run-name=<実行識別名>");
+
+        Result empty = capture(output, "warn", "run-name=");
+        assertThat(empty.exitCode()).isEqualTo(8);
+        assertThat(empty.err()).contains("引数 run-name の値を 実行識別名 として解釈できません: " + System.lineSeparator())
+                .contains("run-name=<実行識別名>");
     }
 
     @Test
-    void countsLinesInRunSpace() throws IOException {
+    void countsLinesInRunSpace(CapturedOutput output) throws IOException {
         Files.createDirectories(baseDir.resolve("functions/count-lines"));
         Path run1 = Files.createDirectories(baseDir.resolve("runs/count-lines/run-1"));
         Files.writeString(run1.resolve("in.txt"), "a\nb\n");
@@ -140,9 +193,13 @@ class CliApplicationTest {
         assertThat(run(concat(spring, "count-lines", "file=in.txt", "output=out.txt", "run-name=run-1"))).isZero();
         assertThat(Files.readString(run1.resolve("out.txt"), StandardCharsets.UTF_8)).isEqualTo("2\n");
         // 実行識別名がなければ機能ID 領域を見るので、ファイルがない
-        assertThat(run(concat(spring, "count-lines", "file=in.txt"))).isEqualTo(8);
+        Result withoutRunName = capture(output, concat(spring, "count-lines", "file=in.txt"));
+        assertThat(withoutRunName.exitCode()).isEqualTo(8);
+        assertThat(withoutRunName.all()).contains("ファイルを開けません: ");
         // 設定にない実行識別名の実行領域は使えない
-        assertThat(run(concat(spring, "count-lines", "file=in.txt", "run-name=run-2"))).isEqualTo(8);
+        Result undefinedRun = capture(output, concat(spring, "count-lines", "file=in.txt", "run-name=run-2"));
+        assertThat(undefinedRun.exitCode()).isEqualTo(8);
+        assertThat(undefinedRun.all()).contains("設定にない実行領域です: count-lines/run-2");
     }
 
     @Test
@@ -159,14 +216,17 @@ class CliApplicationTest {
 
     @Test
     void returnsErrorWithUsage(CapturedOutput output) {
-        assertThat(run()).isEqualTo(8);
-        assertThat(output.getErr()).contains("サブコマンドを指定してください").contains("count-lines").contains("fail-hard")
+        Result none = capture(output);
+        assertThat(none.exitCode()).isEqualTo(8);
+        assertThat(none.err()).contains("サブコマンドを指定してください").contains("count-lines").contains("fail-hard")
                 .doesNotContain("not-command");
 
-        assertThat(run("no-such")).isEqualTo(8);
-        assertThat(run("Hello")).isEqualTo(8);
-        assertThat(run("not-command")).isEqualTo(8);
-        assertThat(output.getErr()).contains("不明なサブコマンドです: no-such");
+        for (String name : List.of("no-such", "Hello", "not-command")) {
+            Result unknown = capture(output, name);
+            assertThat(unknown.exitCode()).as(name).isEqualTo(8);
+            assertThat(unknown.err()).as(name).contains("不明なサブコマンドです: " + name).contains("count-lines")
+                    .doesNotContain("Hello, world!");
+        }
     }
 
     @Test
@@ -195,22 +255,84 @@ class CliApplicationTest {
         assertThat(Files.readString(own.resolve("out/result.txt"), StandardCharsets.UTF_8)).isEqualTo("3\n");
 
         assertThat(run("count-lines", "file=empty.txt")).isEqualTo(4);
-        assertThat(run("count-lines", "file=missing.txt")).isEqualTo(8);
-        assertThat(run("count-lines", "file=../outside.txt")).isEqualTo(8);
-        assertThat(output).contains("InvalidSpacePathException");
+
+        Result missing = capture(output, "count-lines", "file=missing.txt");
+        assertThat(missing.exitCode()).isEqualTo(8);
+        assertThat(missing.all()).contains("ファイルを開けません: ");
+
+        Result outside = capture(output, "count-lines", "file=../outside.txt");
+        assertThat(outside.exitCode()).isEqualTo(8);
+        assertThat(outside.all()).contains("InvalidSpacePathException");
     }
 
     @Test
     void failsToStartWhenBaseDirectoryIsBlank(CapturedOutput output) {
-        assertThat(runWithoutFileSpace("--cli.file-space.base-directory=", "hello")).isEqualTo(8);
-        assertThat(output).contains("ファイル領域が設定されていません").doesNotContain("Hello, world!");
-        assertThat(runWithoutFileSpace("--cli.file-space.base-directory= ", "hello")).isEqualTo(8);
+        for (String blank : List.of("", " ")) {
+            Result result = captureWithoutFileSpace(output, "--cli.file-space.base-directory=" + blank, "hello");
+            assertThat(result.exitCode()).as("[%s]", blank).isEqualTo(8);
+            assertThat(result.all()).as("[%s]", blank).contains("ファイル領域が設定されていません")
+                    .doesNotContain("Hello, world!");
+        }
     }
 
     @Test
-    void failsToStartWhenBaseDirectoryIsMissing() {
-        assertThat(runWithoutFileSpace("--cli.file-space.base-directory=" + baseDir.resolve("missing"), "hello"))
-                .isEqualTo(8);
+    void failsToStartWhenBaseDirectoryIsMissing(CapturedOutput output) {
+        Result result = captureWithoutFileSpace(output,
+                "--cli.file-space.base-directory=" + baseDir.resolve("missing"), "hello");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("基底ディレクトリ app が存在しないか、ディレクトリではありません")
+                .doesNotContain("Hello, world!");
+    }
+
+    /** 共用領域 exchange（share が使える）と、機能ID share・other の領域を置く設定。 */
+    private static String[] sharedSpaceConfig(String functionId, String... more) {
+        return concat(new String[] {
+            "--cli.file-space.spaces.share=functions/share",
+            "--cli.file-space.spaces.other=functions/other",
+            "--cli.file-space.shared-spaces.exchange.sub-path=shared/exchange",
+            "--cli.file-space.shared-spaces.exchange.function-ids[0]=" + functionId,
+        }, more);
+    }
+
+    @Test
+    void usesSharedSpaceAndTransferRuleFromConfiguration() throws IOException {
+        String[] config = sharedSpaceConfig("share",
+                "--cli.file-space.transfers[0].from=share",
+                "--cli.file-space.transfers[0].to=other",
+                "--cli.file-space.transfers[0].actions[0]=copy");
+
+        assertThat(run(concat(config, "share"))).isZero();
+        assertThat(Files.readString(baseDir.resolve("shared/exchange/a.txt"), StandardCharsets.UTF_8))
+                .isEqualTo("shared");
+        assertThat(Files.readString(baseDir.resolve("functions/other/a.txt"), StandardCharsets.UTF_8))
+                .isEqualTo("shared");
+    }
+
+    @Test
+    void rejectsCopyWithoutMatchingTransferRule(CapturedOutput output) {
+        // 許可ルールがない
+        Result noRule = capture(output, concat(sharedSpaceConfig("share"), "share"));
+        assertThat(noRule.exitCode()).isEqualTo(8);
+        assertThat(noRule.all()).contains("の許可ルールがありません: share -> other");
+        assertThat(baseDir.resolve("shared/exchange/a.txt")).exists();
+        assertThat(baseDir.resolve("functions/other/a.txt")).doesNotExist();
+
+        // 許可ルールはあるが、操作が move だけ
+        Result moveOnly = capture(output, concat(sharedSpaceConfig("share",
+                "--cli.file-space.transfers[0].from=share",
+                "--cli.file-space.transfers[0].to=other",
+                "--cli.file-space.transfers[0].actions[0]=move"), "share"));
+        assertThat(moveOnly.exitCode()).isEqualTo(8);
+        assertThat(moveOnly.all()).contains("の許可ルールがありません: share -> other");
+        assertThat(baseDir.resolve("functions/other/a.txt")).doesNotExist();
+    }
+
+    @Test
+    void rejectsSharedSpaceNotAllowedForFunctionId(CapturedOutput output) {
+        Result result = capture(output, concat(sharedSpaceConfig("other"), "share"));
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("共用領域 exchange の使用は許可されていません（機能ID: share）");
+        assertThat(baseDir.resolve("shared/exchange/a.txt")).doesNotExist();
     }
 
     private static String[] concat(String[] head, String... tail) {
