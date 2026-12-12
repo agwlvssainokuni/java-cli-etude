@@ -124,17 +124,11 @@ public final class ArgumentSpecBuilder {
      * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数が必須でない場合
      */
     public ArgumentSpecBuilder optional() {
-        Argument<?> argument = last;
-        if (argument == null) {
-            throw new IllegalStateException("optional() の前に引数を加えてください");
-        }
+        Argument<?> argument = lastFor("optional()");
         if (!argument.required()) {
             throw new IllegalStateException("必須の引数だけを optional() で任意にできます: " + argument.name());
         }
-        Argument<?> optional = withoutRequired(argument);
-        arguments.put(optional.name(), optional);
-        last = optional;
-        return this;
+        return replaceLast(withoutRequired(argument));
     }
 
     private static <T> Argument<T> withoutRequired(Argument<T> argument) {
@@ -253,14 +247,7 @@ public final class ArgumentSpecBuilder {
      * @throws IllegalStateException 直前に引数を加えていない場合
      */
     public ArgumentSpecBuilder sensitive() {
-        Argument<?> argument = last;
-        if (argument == null) {
-            throw new IllegalStateException("sensitive() の前に引数を加えてください");
-        }
-        Argument<?> sensitive = argument.asSensitive();
-        arguments.put(sensitive.name(), sensitive);
-        last = sensitive;
-        return this;
+        return replaceLast(lastFor("sensitive()").asSensitive());
     }
 
     /**

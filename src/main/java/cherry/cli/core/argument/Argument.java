@@ -107,22 +107,6 @@ public record Argument<T>(
     }
 
     /**
-     * 制約のない定義を作る。
-     *
-     * @param name 引数名
-     * @param type 値の型
-     * @param required 必須か
-     * @param defaultValue 省略時の値
-     * @param description 説明
-     * @param sensitive 秘密の値か
-     * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
-     */
-    public Argument(String name, ArgumentType<T> type, boolean required, @Nullable T defaultValue, String description,
-            boolean sensitive) {
-        this(name, type, required, defaultValue, description, sensitive, List.of());
-    }
-
-    /**
      * この定義に、値の制約を加えた定義を返す。
      *
      * <pre>{@code

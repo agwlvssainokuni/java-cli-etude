@@ -102,9 +102,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         PrintStream err = System.err;
         UsagePrinter usage = new UsagePrinter(err);
         if (nonOptionArgs.isEmpty()) {
-            err.println("サブコマンドを指定してください。");
-            usage.printAll(registry.all());
-            return ExitStatus.ERROR;
+            return usageError("サブコマンドを指定してください。");
         }
         String name = nonOptionArgs.getFirst();
         if (SubCommandRegistry.HELP.equals(name)) {
@@ -112,9 +110,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         }
         Optional<SubCommand> found = registry.find(name);
         if (found.isEmpty()) {
-            err.println("不明なサブコマンドです: " + name);
-            usage.printAll(registry.all());
-            return ExitStatus.ERROR;
+            return usageError("不明なサブコマンドです: " + name);
         }
         SubCommand command = found.get();
 
@@ -205,25 +201,33 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      * @return 使い方を出せたら {@link ExitStatus#NORMAL}、引数の誤りなら {@link ExitStatus#ERROR}
      */
     private ExitStatus help(List<String> targets) {
-        PrintStream err = System.err;
         if (targets.isEmpty() || (targets.size() == 1 && SubCommandRegistry.HELP.equals(targets.getFirst()))) {
             new UsagePrinter(System.out).printAll(registry.all());
             return ExitStatus.NORMAL;
         }
         if (targets.size() > 1) {
-            err.println("help に指定できるサブコマンドは 1 つです: " + String.join(" ", targets));
-            new UsagePrinter(err).printAll(registry.all());
-            return ExitStatus.ERROR;
+            return usageError("help に指定できるサブコマンドは 1 つです: " + String.join(" ", targets));
         }
         String target = targets.getFirst();
         Optional<SubCommand> found = registry.find(target);
         if (found.isEmpty()) {
-            err.println("不明なサブコマンドです: " + target);
-            new UsagePrinter(err).printAll(registry.all());
-            return ExitStatus.ERROR;
+            return usageError("不明なサブコマンドです: " + target);
         }
         new UsagePrinter(System.out).print(target, found.get());
         return ExitStatus.NORMAL;
+    }
+
+    /**
+     * 誤りのメッセージと全体の使い方を標準エラーに出す（サブコマンドがない・不明・{@code help} の誤り）。
+     *
+     * @param message 誤りのメッセージ
+     * @return {@link ExitStatus#ERROR}
+     */
+    private ExitStatus usageError(String message) {
+        PrintStream err = System.err;
+        err.println(message);
+        new UsagePrinter(err).printAll(registry.all());
+        return ExitStatus.ERROR;
     }
 
     /**

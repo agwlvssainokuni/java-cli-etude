@@ -300,7 +300,7 @@ java-cli-etude/
   - 引数名が規則（5.1）に合う。違反は `引数名が規則に合いません: <name>`。
   - 必須なら省略時の値を持たない。違反は `必須の引数に省略時の値は指定できません: <name>`。
   - `constraints` は変更できないリストに写す。省略時の値があれば、すべての制約に合う。違反は `引数 <name> の省略時の値が条件（<制約の説明>）に合いません`。
-- 追加のコンストラクタ：`(name, type, required, defaultValue, description)`（秘密でなく制約なし）、`(name, type, required, defaultValue, description, sensitive)`（制約なし）。
+- 追加のコンストラクタ：`(name, type, required, defaultValue, description)`（秘密でなく制約なし）。
 - ファクトリ：
   - `static <T> Argument<T> required(String name, ArgumentType<T> type, String description)`
   - `static <T> Argument<T> optional(String name, ArgumentType<T> type, String description)`（省略時の値なし）
