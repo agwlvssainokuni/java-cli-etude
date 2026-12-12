@@ -14,10 +14,10 @@
 | IN | IN-1.2 | └ 本体のクラスを外す |   |
 | IN | IN-2 | **[対象のクラス（`cherry.cli` とサブパッケージ）]** |   |
 | IN | IN-2.1 | └ 起動クラス（`CliApplication`） | ◯ |
-| IN | IN-2.2 | └ 仕組み（`cherry.cli.core`） |   |
+| IN | IN-2.2 | └ 仕組み（`cherry.cli.core` とサブパッケージ） |   |
 | IN | IN-2.2.1 | 　└ 基盤の設定を組み立てる（`FileSpacesConfiguration`。`Path#of` を使う） | ◯ |
 | IN | IN-2.2.2 | 　└ 窓口を開いて閉じる（`SubCommandRunner`） | ◯ |
-| IN | IN-2.2.3 | 　└ そのほか（引数の仕様・解析、文脈、名前の変換） | ◯ |
+| IN | IN-2.2.3 | 　└ そのほか（引数の仕様・解析（`core.argument`）、台帳、使い方の出力、文脈、名前の変換） | ◯ |
 | IN | IN-2.3 | └ サブコマンド（`cherry.cli.command`） |   |
 | IN | IN-2.3.1 | 　└ ファイルを扱う（`CountLines`。`FileSpaceManager` を通す） | ◯ |
 | IN | IN-2.3.2 | 　└ ファイルを扱わない（`Hello`） | ◯ |

@@ -1,0 +1,109 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.cli.core;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import cherry.cli.core.argument.ArgumentSpec;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class UsagePrinterTest {
+
+    enum Mode { FULL, DRY_RUN }
+
+    private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+    private final UsagePrinter printer = new UsagePrinter(new PrintStream(buffer, true, StandardCharsets.UTF_8));
+
+    private String printed() {
+        return buffer.toString(StandardCharsets.UTF_8);
+    }
+
+    private static SubCommand command(String description, ArgumentSpec spec) {
+        return new SubCommand() {
+            @Override
+            public String description() {
+                return description;
+            }
+
+            @Override
+            public ArgumentSpec argumentSpec() {
+                return spec;
+            }
+
+            @Override
+            public ExitStatus execute(CommandContext context) {
+                return ExitStatus.NORMAL;
+            }
+        };
+    }
+
+    /** 引数の行。引数の書き方を 24 文字の幅にそろえる。 */
+    private static String argumentLine(String usage, String rest) {
+        return "  %-24s %s".formatted(usage, rest);
+    }
+
+    @Test
+    void printsAllSubcommandsInGivenOrder() {
+        Map<String, SubCommand> commands = new LinkedHashMap<>();
+        commands.put("alpha", command("最初", ArgumentSpec.none()));
+        commands.put("beta", command("", ArgumentSpec.none()));
+        printer.printAll(commands);
+        assertThat(printed()).isEqualTo(String.join(System.lineSeparator(),
+                "使い方: java -jar <jar> [--spring.prop=value ...] <subcommand> [name=value ...]",
+                "サブコマンド:",
+                "  alpha                最初",
+                "  beta                 ",
+                ""));
+    }
+
+    @Test
+    void printsArgumentsWithFormattedDefaults() {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .string("file", "入力")
+                .enumeration("mode", Mode.class, Mode.DRY_RUN, "モード")
+                .decimal("rate", new BigDecimal("1E+3"), "率")
+                .charset("encoding", StandardCharsets.UTF_8, "文字コード")
+                .string("output", "出力").optional()
+                .build();
+        printer.print("sample", command("見本", spec));
+        assertThat(printed()).isEqualTo(String.join(System.lineSeparator(),
+                "使い方: java -jar <jar> [--spring.prop=value ...] sample [name=value ...]",
+                "  見本",
+                "引数:",
+                argumentLine("file=<文字列>", "（必須）入力"),
+                argumentLine("mode=<full|dry-run>", "（省略時: dry-run）モード"),
+                argumentLine("rate=<10進数>", "（省略時: 1000）率"),
+                argumentLine("encoding=<文字コード>", "（省略時: UTF-8）文字コード"),
+                argumentLine("output=<文字列>", "（任意）出力"),
+                ""));
+    }
+
+    @Test
+    void printsNoArgumentsAndOmitsEmptyDescription() {
+        printer.print("bare", command("", ArgumentSpec.none()));
+        assertThat(printed()).isEqualTo(String.join(System.lineSeparator(),
+                "使い方: java -jar <jar> [--spring.prop=value ...] bare [name=value ...]",
+                "引数: なし",
+                ""));
+    }
+}

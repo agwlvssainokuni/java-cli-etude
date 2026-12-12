@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.argument;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -62,6 +63,15 @@ public record Argument<T>(
         if (required && defaultValue != null) {
             throw new IllegalArgumentException("必須の引数に省略時の値は指定できません: " + name);
         }
+    }
+
+    /**
+     * 省略時の値を、コマンドラインでの書き方（{@link ArgumentType#format}）で返す。
+     *
+     * @return 省略時の値の文字列。省略時の値がなければ空
+     */
+    public Optional<String> formattedDefaultValue() {
+        return Optional.ofNullable(defaultValue).map(type::format);
     }
 
     /**

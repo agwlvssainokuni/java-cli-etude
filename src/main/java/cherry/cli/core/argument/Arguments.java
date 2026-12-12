@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.argument;
 
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
@@ -319,8 +319,12 @@ public final class Arguments {
         return raws;
     }
 
-    /** 実行識別名を返す（{@link CommandContext#runName()} のため）。受け取らない、または省略した場合は空。 */
-    Optional<String> runName() {
+    /**
+     * 実行識別名（{@value ArgumentSpec#RUN_NAME}）を返す。サブコマンドは {@link cherry.cli.core.CommandContext#runName()} で取り出す。
+     *
+     * @return 実行識別名。受け取らない（{@link ArgumentSpecBuilder#runName(String)} を宣言していない）、または省略した場合は空
+     */
+    public Optional<String> runName() {
         return spec.acceptsRunName() ? find(ArgumentSpec.RUN_NAME, ArgumentSpec.RUN_NAME_TYPE) : Optional.empty();
     }
 

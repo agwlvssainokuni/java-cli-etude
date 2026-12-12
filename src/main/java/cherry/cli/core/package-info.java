@@ -15,7 +15,7 @@
  */
 
 /**
- * CLI の仕組み（サブコマンドの解決・引数の解析・実行・終了コード、ファイル領域の設定）。
+ * CLI の仕組み（サブコマンドの解決・実行・終了コード、ファイル領域の設定）。引数は {@link cherry.cli.core.argument}。
  *
  * <p>このパッケージの型は、注釈がない限り {@code null} を取らない（{@link org.jspecify.annotations.NullMarked}）。
  */

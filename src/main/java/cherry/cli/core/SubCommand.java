@@ -16,6 +16,8 @@
 
 package cherry.cli.core;
 
+import cherry.cli.core.argument.ArgumentSpec;
+
 /**
  * サブコマンド。実装は Spring の Bean として登録する。
  *

@@ -16,17 +16,16 @@
 
 package cherry.cli.core;
 
+import cherry.cli.core.argument.ArgumentException;
+import cherry.cli.core.argument.Arguments;
 import cherry.filespace.ExecutionContext;
 import cherry.filespace.FileSpaceManager;
 import cherry.filespace.FileSpaces;
 import java.io.PrintStream;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;
@@ -41,11 +40,11 @@ import org.springframework.stereotype.Component;
  *
  * <p>処理の流れ：
  * <ol>
- *   <li>サブコマンド名（kebab-case）を Bean 名（PascalCase）に変換し、{@link SubCommand} の Bean を取得する
+ *   <li>サブコマンド名（kebab-case）で {@link SubCommand} の Bean を引く（{@link SubCommandRegistry}）
  *   <li>{@link SubCommand#argumentSpec()} で引数を解析・検証する
  *   <li>機能ID（= サブコマンド名）と、実行識別名（サブコマンドが受け取る場合の {@code run-name=...}）を束縛して実行する
  * </ol>
- * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方を標準エラーに出して
+ * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方（{@link UsagePrinter}）を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
  */
 @Component
@@ -53,18 +52,18 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(SubCommandRunner.class);
 
-    private final ListableBeanFactory beanFactory;
+    private final SubCommandRegistry registry;
     private final FileSpaces fileSpaces;
     private ExitStatus exitStatus = ExitStatus.ERROR;
 
     /**
      * Runner を作る。
      *
-     * @param beanFactory サブコマンドの Bean を探す Bean ファクトリ
+     * @param registry サブコマンドの台帳
      * @param fileSpaces ファイル領域
      */
-    public SubCommandRunner(ListableBeanFactory beanFactory, FileSpaces fileSpaces) {
-        this.beanFactory = beanFactory;
+    SubCommandRunner(SubCommandRegistry registry, FileSpaces fileSpaces) {
+        this.registry = registry;
         this.fileSpaces = fileSpaces;
     }
 
@@ -86,16 +85,17 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      */
     ExitStatus execute(List<String> nonOptionArgs) {
         PrintStream err = System.err;
+        UsagePrinter usage = new UsagePrinter(err);
         if (nonOptionArgs.isEmpty()) {
             err.println("サブコマンドを指定してください。");
-            printUsage(err);
+            usage.printAll(registry.all());
             return ExitStatus.ERROR;
         }
         String name = nonOptionArgs.getFirst();
-        Optional<SubCommand> found = resolve(name);
+        Optional<SubCommand> found = registry.find(name);
         if (found.isEmpty()) {
             err.println("不明なサブコマンドです: " + name);
-            printUsage(err);
+            usage.printAll(registry.all());
             return ExitStatus.ERROR;
         }
         SubCommand command = found.get();
@@ -105,7 +105,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             arguments = command.argumentSpec().parse(nonOptionArgs.subList(1, nonOptionArgs.size()));
         } catch (ArgumentException e) {
             err.println(e.getMessage());
-            printUsage(err, name, command);
+            usage.print(name, command);
             return ExitStatus.ERROR;
         }
 
@@ -138,44 +138,5 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
                 return command.execute(new DefaultCommandContext(name, arguments, manager));
             }
         });
-    }
-
-    /** サブコマンド名に該当する {@link SubCommand} の Bean を取得する。 */
-    private Optional<SubCommand> resolve(String name) {
-        return SubCommandNames.toBeanName(name)
-                .filter(bean -> beanFactory.containsBean(bean) && beanFactory.isTypeMatch(bean, SubCommand.class))
-                .map(bean -> beanFactory.getBean(bean, SubCommand.class));
-    }
-
-    /** 全体の使い方と、サブコマンドの一覧を出す。 */
-    private void printUsage(PrintStream out) {
-        out.println("使い方: java -jar <jar> [--spring.prop=value ...] <subcommand> [name=value ...]");
-        out.println("サブコマンド:");
-        Map<String, SubCommand> commands = new TreeMap<>();
-        for (String bean : beanFactory.getBeanNamesForType(SubCommand.class)) {
-            SubCommandNames.toSubcommand(bean)
-                    .ifPresent(sub -> commands.put(sub, beanFactory.getBean(bean, SubCommand.class)));
-        }
-        commands.forEach((sub, command) -> out.printf("  %-20s %s%n", sub, command.description()));
-    }
-
-    /** サブコマンドの使い方と、引数の一覧を出す。 */
-    private static void printUsage(PrintStream out, String name, SubCommand command) {
-        out.println("使い方: java -jar <jar> [--spring.prop=value ...] " + name + " [name=value ...]");
-        if (!command.description().isEmpty()) {
-            out.println("  " + command.description());
-        }
-        List<Argument<?>> arguments = command.argumentSpec().arguments();
-        if (arguments.isEmpty()) {
-            out.println("引数: なし");
-            return;
-        }
-        out.println("引数:");
-        for (Argument<?> argument : arguments) {
-            Object defaultValue = argument.defaultValue();
-            String note = argument.required() ? "必須" : defaultValue != null ? "省略時: " + defaultValue : "任意";
-            out.printf("  %-24s （%s）%s%n", argument.name() + "=<" + argument.type().displayName() + ">", note,
-                    argument.description());
-        }
     }
 }

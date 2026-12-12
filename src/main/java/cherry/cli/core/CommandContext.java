@@ -16,6 +16,8 @@
 
 package cherry.cli.core;
 
+import cherry.cli.core.argument.ArgumentSpecBuilder;
+import cherry.cli.core.argument.Arguments;
 import cherry.filespace.FileSpaceManager;
 import java.util.Optional;
 
@@ -39,7 +41,7 @@ public interface CommandContext {
     /**
      * 実行識別名を返す。
      *
-     * <p>引数の仕様で {@link ArgumentSpec.Builder#runName(String)} を宣言したサブコマンドが、
+     * <p>引数の仕様で {@link ArgumentSpecBuilder#runName(String)} を宣言したサブコマンドが、
      * {@code run-name=...} で受け取る。指定があれば、実行中は基盤の {@code ExecutionContext.RUN_NAME} に束縛している。
      *
      * @return 実行識別名。受け取らない、または省略された場合は空

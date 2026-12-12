@@ -16,6 +16,7 @@
 
 package cherry.cli.core;
 
+import cherry.cli.core.argument.Arguments;
 import cherry.filespace.FileSpaceManager;
 import java.util.Optional;
 

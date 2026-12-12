@@ -16,8 +16,8 @@
 
 package cherry.cli.command;
 
-import cherry.cli.core.ArgumentSpec;
-import cherry.cli.core.Arguments;
+import cherry.cli.core.argument.ArgumentSpec;
+import cherry.cli.core.argument.Arguments;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;

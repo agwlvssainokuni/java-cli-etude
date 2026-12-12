@@ -79,6 +79,8 @@ public class CountLines implements SubCommand {
 
 定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
 
+引数まわりのクラスは `cherry.cli.core.argument` にあります。
+
 型付きの `Argument<T>` を定数で宣言し、`add(...)`（または `ArgumentSpec.of(...)`）でまとめることもできます。値は同じ定数で取り出すので、名前や型の取り違えをコンパイル時に防げます。
 
 ```java
@@ -93,6 +95,7 @@ int limit = args.get(LIMIT);
 
 - 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
 - 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。
+- 省略時の値は、使い方の表示と開始のログに、コマンドラインでの書き方で出します（列挙型は `DRY_RUN` → `dry-run`、`DECIMAL` は指数表記にしない、`CHARSET` は正規名）。独自の型の書き方は、`ArgumentType.of("表示名", 変換の関数, 書き方の関数)` で指定できます（既定は `String.valueOf`）。
 - ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は仕組み（Runner）が実行の前に try-with-resources で開いて `CommandContext` に入れ、終了時に閉じます。サブコマンドは閉じません。
 - 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。
 

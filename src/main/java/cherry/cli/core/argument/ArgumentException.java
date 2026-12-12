@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.argument;
 
 import java.io.Serial;
 

@@ -1,7 +1,7 @@
 # マトリクス型 PCL：`CliApplicationTest`（起動から終了コードまでの通しの動き）
 
 対象：`src/test/java/cherry/cli/CliApplicationTest.java`
-仕様：`README.md` の「使い方」「サブコマンドの作り方」「実行識別名（`run-name`）」「設定（`cli.*`）」、`CliApplication`・`SubCommandRunner`・`FileSpacesConfiguration` の Javadoc
+仕様：`README.md` の「使い方」「サブコマンドの作り方」「実行識別名（`run-name`）」「設定（`cli.*`）」、`CliApplication`・`SubCommandRunner`・`SubCommandRegistry`・`FileSpacesConfiguration` の Javadoc
 
 コマンドラインの引数から Spring Boot を実際に起動し、サブコマンドの解決・引数の検証・実行・終了コード（正常 0、警告 4、異常 8）までを通しで確かめます。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
 

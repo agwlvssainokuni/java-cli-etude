@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.argument;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,7 +70,7 @@ class ArgumentSpecTest {
         assertThat(args.get(MODE)).isEqualTo(Mode.FULL);
         assertThat(args.find(LIMIT)).isEmpty();
         assertThat(args.asMap()).containsOnlyKeys("file", "encoding", "force", "mode")
-                .containsEntry("encoding", "UTF-8").containsEntry("mode", "FULL");
+                .containsEntry("encoding", "UTF-8").containsEntry("mode", "full");
     }
 
     @Test
@@ -121,7 +121,7 @@ class ArgumentSpecTest {
 
     @Test
     void buildsWithBuilder() throws ArgumentException {
-        ArgumentSpec.Builder builder = ArgumentSpec.builder().add(FILE).add(LIMIT);
+        ArgumentSpecBuilder builder = ArgumentSpec.builder().add(FILE).add(LIMIT);
         ArgumentSpec built = builder.build();
         builder.add(OUTPUT);
         assertThat(built.arguments()).containsExactly(FILE, LIMIT);
@@ -201,6 +201,18 @@ class ArgumentSpecTest {
     }
 
     @Test
+    void customTypeFormatsDefaultValue() throws ArgumentException {
+        ArgumentType<Integer> plain = ArgumentType.of("百分率", Integer::valueOf);
+        ArgumentType<Integer> percent = ArgumentType.of("百分率", s -> Integer.valueOf(s.replace("%", "")), p -> p + "%");
+        ArgumentSpec spec = ArgumentSpec.builder().argument("a", plain, 50, "").argument("b", percent, 50, "")
+                .argument("c", percent, "").optional().build();
+        assertThat(spec.parse(List.of()).asMap()).containsEntry("a", "50").containsEntry("b", "50%")
+                .doesNotContainKey("c");
+        assertThat(spec.parse(List.of("b=50%")).get("b", percent)).isEqualTo(50);
+        assertThat(spec.argument("c").orElseThrow().formattedDefaultValue()).isEmpty();
+    }
+
+    @Test
     void acceptsRunName() throws ArgumentException {
         ArgumentSpec required = ArgumentSpec.builder().string("file", "入力").runName("実行識別名").build();
         assertThat(required.acceptsRunName()).isTrue();
@@ -239,17 +251,19 @@ class ArgumentSpecTest {
      * @param raw 正しい値の文字列
      * @param expected {@code raw} を変換した値
      * @param defaultValue 省略時の値
+     * @param formattedDefault 省略時の値の、コマンドラインでの書き方
      * @param invalid 変換できない値の文字列（どんな文字列も受け付ける型では {@code null}）
      */
     record TypeCase(
             String type,
-            BiFunction<ArgumentSpec.Builder, String, ArgumentSpec.Builder> required,
-            BiFunction<ArgumentSpec.Builder, String, ArgumentSpec.Builder> withDefault,
+            BiFunction<ArgumentSpecBuilder, String, ArgumentSpecBuilder> required,
+            BiFunction<ArgumentSpecBuilder, String, ArgumentSpecBuilder> withDefault,
             BiFunction<Arguments, String, Object> get,
             BiFunction<Arguments, String, Optional<?>> find,
             String raw,
             Object expected,
             Object defaultValue,
+            String formattedDefault,
             @Nullable String invalid) {
 
         @Override
@@ -261,30 +275,31 @@ class ArgumentSpecTest {
     static Stream<TypeCase> typeCases() {
         return Stream.of(
                 new TypeCase("string", (b, n) -> b.string(n, ""), (b, n) -> b.string(n, "d", ""),
-                        Arguments::getString, Arguments::findString, "abc", "abc", "d", null),
+                        Arguments::getString, Arguments::findString, "abc", "abc", "d", "d", null),
                 new TypeCase("integer", (b, n) -> b.integer(n, ""), (b, n) -> b.integer(n, 7, ""),
-                        Arguments::getInteger, Arguments::findInteger, "-12", -12, 7, "1.5"),
+                        Arguments::getInteger, Arguments::findInteger, "-12", -12, 7, "7", "1.5"),
                 new TypeCase("longValue", (b, n) -> b.longValue(n, ""), (b, n) -> b.longValue(n, 7L, ""),
-                        Arguments::getLong, Arguments::findLong, "10000000000", 10_000_000_000L, 7L, "1e3"),
-                new TypeCase("decimal", (b, n) -> b.decimal(n, ""), (b, n) -> b.decimal(n, new BigDecimal("0.5"), ""),
+                        Arguments::getLong, Arguments::findLong, "10000000000", 10_000_000_000L, 7L, "7", "1e3"),
+                new TypeCase("decimal", (b, n) -> b.decimal(n, ""), (b, n) -> b.decimal(n, new BigDecimal("1E+3"), ""),
                         Arguments::getDecimal, Arguments::findDecimal, "1.50", new BigDecimal("1.50"),
-                        new BigDecimal("0.5"), "abc"),
+                        new BigDecimal("1E+3"), "1000", "abc"),
                 new TypeCase("bool", (b, n) -> b.bool(n, ""), (b, n) -> b.bool(n, true, ""),
-                        Arguments::getBoolean, Arguments::findBoolean, "false", false, true, "0"),
+                        Arguments::getBoolean, Arguments::findBoolean, "false", false, true, "true", "0"),
                 new TypeCase("date", (b, n) -> b.date(n, ""), (b, n) -> b.date(n, LocalDate.of(2000, 1, 1), ""),
                         Arguments::getDate, Arguments::findDate, "2026-12-12", LocalDate.of(2026, 12, 12),
-                        LocalDate.of(2000, 1, 1), "2026-13-01"),
+                        LocalDate.of(2000, 1, 1), "2000-01-01", "2026-13-01"),
                 new TypeCase("dateTime", (b, n) -> b.dateTime(n, ""),
                         (b, n) -> b.dateTime(n, LocalDateTime.of(2000, 1, 1, 0, 0), ""),
                         Arguments::getDateTime, Arguments::findDateTime, "2026-12-12T09:30:00",
-                        LocalDateTime.of(2026, 12, 12, 9, 30), LocalDateTime.of(2000, 1, 1, 0, 0), "2026-12-12"),
+                        LocalDateTime.of(2026, 12, 12, 9, 30), LocalDateTime.of(2000, 1, 1, 0, 0), "2000-01-01T00:00",
+                        "2026-12-12"),
                 new TypeCase("charset", (b, n) -> b.charset(n, ""), (b, n) -> b.charset(n, StandardCharsets.UTF_8, ""),
                         Arguments::getCharset, Arguments::findCharset, "Shift_JIS", Charset.forName("Shift_JIS"),
-                        StandardCharsets.UTF_8, "no-such-charset"),
+                        StandardCharsets.UTF_8, "UTF-8", "no-such-charset"),
                 new TypeCase("enumeration", (b, n) -> b.enumeration(n, Mode.class, ""),
-                        (b, n) -> b.enumeration(n, Mode.class, Mode.FULL, ""),
+                        (b, n) -> b.enumeration(n, Mode.class, Mode.DRY_RUN, ""),
                         (a, n) -> a.getEnum(n, Mode.class), (a, n) -> a.findEnum(n, Mode.class),
-                        "dry-run", Mode.DRY_RUN, Mode.FULL, "partial"));
+                        "full", Mode.FULL, Mode.DRY_RUN, "dry-run", "partial"));
     }
 
     static Stream<TypeCase> typeCasesWithInvalidValue() {
@@ -309,6 +324,10 @@ class ArgumentSpecTest {
         Arguments args = spec.parse(List.of());
         assertThat(c.get().apply(args, "v")).isEqualTo(c.defaultValue());
         assertThat(c.find().apply(args, "v").map(Object.class::cast)).hasValue(c.defaultValue());
+        // 省略時の値は、コマンドラインでの書き方で、引数の文字列（開始のログ・使い方に出す）に入る
+        assertThat(spec.argument("v").orElseThrow().formattedDefaultValue()).hasValue(c.formattedDefault());
+        assertThat(args.asMap()).containsEntry("v", c.formattedDefault());
+        assertThat(spec.parse(List.of("v=" + c.formattedDefault())).asMap()).containsEntry("v", c.formattedDefault());
     }
 
     @ParameterizedTest

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.core;
+package cherry.cli.core.argument;
 
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
@@ -27,10 +27,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 引数の値の型。コマンドラインの文字列を、型 {@code T} の値に変換する。
+ * 引数の値の型。コマンドラインの文字列を、型 {@code T} の値に変換する（{@link #parse}）。
+ * 逆に、値をコマンドラインでの書き方の文字列にする（{@link #format}。省略時の値を使い方と開始のログに出すのに使う）。
  *
  * <p>変換できない値（変換の関数が実行時例外を投げた場合）は、{@link ArgumentSpec#parse} が
- * {@link ArgumentException} にする。独自の型は {@link #of(String, Function)} で作る。
+ * {@link ArgumentException} にする。独自の型は {@link #of(String, Function)} または
+ * {@link #of(String, Function, Function)} で作る。
  *
  * @param <T> 値の型
  */
@@ -45,8 +47,8 @@ public final class ArgumentType<T> {
     /** 整数（{@link Long#parseLong}）。 */
     public static final ArgumentType<Long> LONG = of("整数", Long::valueOf);
 
-    /** 10 進数（{@link BigDecimal#BigDecimal(String)}）。 */
-    public static final ArgumentType<BigDecimal> DECIMAL = of("10進数", BigDecimal::new);
+    /** 10 進数（{@link BigDecimal#BigDecimal(String)}）。指数表記にせずに書く（{@link BigDecimal#toPlainString}）。 */
+    public static final ArgumentType<BigDecimal> DECIMAL = of("10進数", BigDecimal::new, BigDecimal::toPlainString);
 
     /** 真偽値（{@code true} または {@code false}。大文字と小文字を区別しない）。 */
     public static final ArgumentType<Boolean> BOOLEAN = of("true|false", ArgumentType::parseBoolean);
@@ -57,8 +59,8 @@ public final class ArgumentType<T> {
     /** 日時（ISO 8601 の {@code yyyy-MM-ddTHH:mm:ss}）。 */
     public static final ArgumentType<LocalDateTime> DATE_TIME = of("yyyy-MM-ddTHH:mm:ss", LocalDateTime::parse);
 
-    /** 文字コード（{@link Charset#forName}）。 */
-    public static final ArgumentType<Charset> CHARSET = of("文字コード", Charset::forName);
+    /** 文字コード（{@link Charset#forName}）。正規名で書く（{@link Charset#name}）。 */
+    public static final ArgumentType<Charset> CHARSET = of("文字コード", Charset::forName, Charset::name);
 
     /** 列挙型の型。{@link Arguments#getEnum} で型を照合できるよう、列挙型ごとに 1 つにする。 */
     private static final ClassValue<ArgumentType<?>> ENUM_TYPES = new ClassValue<>() {
@@ -71,10 +73,13 @@ public final class ArgumentType<T> {
 
     private final String displayName;
     private final Function<String, ? extends T> parser;
+    private final Function<? super T, String> formatter;
 
-    private ArgumentType(String displayName, Function<String, ? extends T> parser) {
+    private ArgumentType(
+            String displayName, Function<String, ? extends T> parser, Function<? super T, String> formatter) {
         this.displayName = Objects.requireNonNull(displayName, "displayName");
         this.parser = Objects.requireNonNull(parser, "parser");
+        this.formatter = Objects.requireNonNull(formatter, "formatter");
     }
 
     /**
@@ -86,12 +91,27 @@ public final class ArgumentType<T> {
      * @return 型
      */
     public static <T> ArgumentType<T> of(String displayName, Function<String, ? extends T> parser) {
-        return new ArgumentType<>(displayName, parser);
+        return of(displayName, parser, String::valueOf);
+    }
+
+    /**
+     * 値の書き方を指定して、独自の型を作る。{@code formatter} が返す文字列は、{@code parser} で読めるようにする。
+     *
+     * @param <T> 値の型
+     * @param displayName 使い方の表示とエラーのメッセージに出す型の名前
+     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない
+     * @param formatter 値をコマンドラインでの書き方の文字列にする関数
+     * @return 型
+     */
+    public static <T> ArgumentType<T> of(
+            String displayName, Function<String, ? extends T> parser, Function<? super T, String> formatter) {
+        return new ArgumentType<>(displayName, parser, formatter);
     }
 
     /**
      * 列挙型の型を作る。定数名と比べ、大文字と小文字およびハイフンとアンダースコアを区別しない
-     * （{@code dry-run} は {@code DRY_RUN} になる）。同じ列挙型には、いつも同じインスタンスを返す。
+     * （{@code dry-run} は {@code DRY_RUN} になる）。値は、定数名を小文字の kebab-case にして書く
+     * （{@code DRY_RUN} は {@code dry-run}）。同じ列挙型には、いつも同じインスタンスを返す。
      *
      * @param <E> 列挙型
      * @param enumType 列挙型のクラス
@@ -105,9 +125,7 @@ public final class ArgumentType<T> {
 
     private static <E extends Enum<E>> ArgumentType<E> createEnumType(Class<E> enumType) {
         E[] constants = enumType.getEnumConstants();
-        String choices = Arrays.stream(constants)
-                .map(e -> e.name().toLowerCase(Locale.ROOT).replace('_', '-'))
-                .collect(Collectors.joining("|"));
+        String choices = Arrays.stream(constants).map(ArgumentType::kebabCase).collect(Collectors.joining("|"));
         return of(choices, s -> {
             String normalized = s.replace('-', '_');
             for (E constant : constants) {
@@ -116,7 +134,11 @@ public final class ArgumentType<T> {
                 }
             }
             throw new IllegalArgumentException("選択肢にない値です: " + s);
-        });
+        }, ArgumentType::kebabCase);
+    }
+
+    private static String kebabCase(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     /**
@@ -137,6 +159,16 @@ public final class ArgumentType<T> {
      */
     public T parse(String raw) {
         return Objects.requireNonNull(parser.apply(raw), "変換の結果が null です");
+    }
+
+    /**
+     * 値を、コマンドラインでの書き方の文字列にする。
+     *
+     * @param value 値
+     * @return 文字列（{@link #parse} で読める）
+     */
+    public String format(T value) {
+        return formatter.apply(value);
     }
 
     private static Boolean parseBoolean(String s) {
