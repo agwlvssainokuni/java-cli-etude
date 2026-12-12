@@ -54,5 +54,5 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - 1 つの `@Test` に入っている独立した検証は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています。4 メソッドで 4 列です。
-- 使い方の省略時の値に出さないことは【他クラス】`UsagePrinterTest` の `masksSensitiveDefaultValue` で、開始のログに出さないことは【他クラス】`CliLauncherTest` の `masksSensitiveArgumentsInLogs` で確かめています。
+- 使い方の省略時の値に出さないことは【他クラス】`UsagePrinterTest` の `masksSensitiveDefaultValue` で、開始のログに出さないことは【他クラス】`SubCommandExecutionTest` の `masksSensitiveArgumentsInLogs` で確かめています。
 - このクラスでは ◯ が付かない行：ありません。

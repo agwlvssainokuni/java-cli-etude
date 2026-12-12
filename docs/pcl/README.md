@@ -19,7 +19,10 @@ CLI の仕組み（このリポジトリのルートのビルド）のテスト�
 
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
-| 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 64 | 77 / 50 |
+| 起動 | [CliLauncherTest](CliLauncherTest.md) | 起動の形と起動の失敗 | 9 | 21 / 11 |
+| 実行 | [SubCommandExecutionTest](SubCommandExecutionTest.md) | サブコマンドの実行（終了コード・出力・ログ・束縛・秘密の値・dry-run） | 17 | 30 / 30 |
+| 解決と使い方 | [SubCommandResolutionTest](SubCommandResolutionTest.md) | サブコマンドの解決と使い方（不明・help・引数の誤り） | 21 | 33 / 16 |
+| ファイル領域 | [FileSpaceIntegrationTest](FileSpaceIntegrationTest.md) | 窓口の開閉・一時領域・各領域と許可ルールの設定 | 17 | 37 / 20 |
 | 引数 | [ArgumentParserTest](ArgumentParserTest.md) | 引数の解析（型の変換・省略時の値・誤りとその報告の順・記録） | 32 | 38 / 19 |
 | 引数 | [ArgumentsTest](ArgumentsTest.md) | 解析した値の取り出しの誤り | 8 | 18 / 8 |
 | 引数 | [ArgumentSpecBuilderTest](ArgumentSpecBuilderTest.md) | 引数の仕様の組み立て（定義の誤り・型名のメソッド・引数名の規則・null） | 31 | 40 / 22 |

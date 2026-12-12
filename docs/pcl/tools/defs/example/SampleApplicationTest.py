@@ -83,7 +83,7 @@ head = """
 対象：`examples/cli-sample/src/test/java/cherry/cli/example/SampleApplicationTest.java`
 仕様：事例の `README.md`、`Hello`・`CountLines` の Javadoc
 
-事例のアプリケーション（`SampleApplication`）を、仕組みが配るテストの道具 `CliTester` で実際に起動し、事例のサブコマンド `hello`・`count-lines` の振る舞いと、事例の `application.yml` の設定で動くことを確かめます。仕組みそのもの（引数の検証・終了コード・ファイル領域の設定など）は、仕組みのビルドの `CliLauncherTest` で確かめています。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
+事例のアプリケーション（`SampleApplication`）を、仕組みが配るテストの道具 `CliTester` で実際に起動し、事例のサブコマンド `hello`・`count-lines` の振る舞いと、事例の `application.yml` の設定で動くことを確かめます。仕組みそのもの（引数の検証・終了コード・ファイル領域の設定など）は、仕組みのビルドのテストで確かめています。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
 
 - `cli()` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1）を付けた `CliTester` を返します。
 - `CliTester#run` は、その実行の終了コードと標準出力・標準エラーを返します。ログは標準出力に出ます。
@@ -101,7 +101,7 @@ tail = """
   - C08：失敗のログと終了コードだけで、失敗の理由（ファイルを開けないこと）は確かめていません。
   - C11：終了コードと書いたファイルだけで、標準出力の行数は確かめていません。
 - このクラスでは ◯ が付かない行：ありません。
-- 引数の誤り（未定義・型・必須）、実行識別名の誤り、領域の外を指すパス、共用領域と許可ルールは、仕組みの振る舞いなので、【他クラス】仕組みのビルドの `CliLauncherTest`（`docs/pcl/CliLauncherTest.md`）で確かめています。
+- 引数の誤り（未定義・型・必須）、実行識別名の誤り、領域の外を指すパス、共用領域と許可ルールは、仕組みの振る舞いなので、【他クラス】仕組みのビルドのテスト（`SubCommandResolutionTest`・`FileSpaceIntegrationTest` など。`docs/pcl/README.md`）で確かめています。
 """
 tail = tail.replace("@@MAPPING@@", mapping)
 emit(sys.argv[2], head, rows, cols, tail, expect_unmarked=[])

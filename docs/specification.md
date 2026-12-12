@@ -601,7 +601,12 @@ cli:
 
 | テストクラス | 内容 |
 |---|---|
-| `CliLauncherTest` | 起動から終了コードまでの通しの動き（自動構成だけのテスト用アプリと、テスト用のサブコマンド。`CliTester` で実行） |
+| `CliLauncherTest` | 起動の形（`CliLauncher` の入口・構成クラス・コンポーネントスキャン）と、起動の失敗 |
+| `SubCommandExecutionTest` | サブコマンドの実行（終了コード・出力・ログ・束縛・秘密の値・`dry-run`） |
+| `SubCommandResolutionTest` | サブコマンドの解決と使い方（不明・`help`・引数の誤り） |
+| `FileSpaceIntegrationTest` | ファイル領域（窓口の開閉・一時領域・各領域と許可ルールの設定） |
+
+これらは、自動構成だけのテスト用アプリ（`TestApplication`）とテスト用のサブコマンド（`ProbeCommands`）を、共通の部品（`CliTestSupport`）から `CliTester` で起動する。
 | `ShutdownTest` | 中断（別の JVM を起動し、`ProcessHandle#destroy()` で SIGTERM を送る。Windows では動かさない） |
 | `ShutdownGuardTest` | 中断のフックの判断（同じ JVM。JVM を止める処理を差し替える） |
 | `CancellationTest` | 中断の要求とサブコマンドの終わりの順序（同じ JVM） |

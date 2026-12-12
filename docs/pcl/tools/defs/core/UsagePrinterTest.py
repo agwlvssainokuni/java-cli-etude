@@ -79,6 +79,6 @@ tail = """
 - 各テストは、出力全体を 1 回の `isEqualTo`（C04〜C06 は該当する行の `contains`）で確かめているので、テストごとに 1 列にしています。行の内容は、期待する出力のどの行が何を確かめているかで分けました。
 - 引数の行の期待値は、`%-24s` で幅をそろえて組み立てています（全角文字も 1 文字と数える `String#format` の幅）。
 - このクラスでは ◯ が付かない行：ありません。
-- 使い方をどの場面で標準エラーに出すか（サブコマンドがない・不明・引数の誤り）と、`SubCommand` でない Bean を一覧に出さず、サブコマンドとして引かないこと（`SubCommandRegistry`）は、【他クラス】`CliLauncherTest` で確かめています。組み込みの `help` が使い方を標準出力に出すことも、【他クラス】`CliLauncherTest` の `helpPrintsUsageToStandardOutput` で確かめています。
+- 使い方をどの場面で標準エラーに出すか（サブコマンドがない・不明・引数の誤り）と、`SubCommand` でない Bean を一覧に出さず、サブコマンドとして引かないこと（`SubCommandRegistry`）は、【他クラス】`SubCommandResolutionTest` で確かめています。組み込みの `help` が使い方を標準出力に出すことも、【他クラス】`SubCommandResolutionTest` の `helpPrintsUsageToStandardOutput` で確かめています。
 """
 emit(sys.argv[2], head, rows, cols, tail, expect_unmarked=[])

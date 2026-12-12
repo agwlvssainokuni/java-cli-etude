@@ -77,6 +77,6 @@ tail = """
   - [サブコマンド名]：kebab-case でない形を 8 種類確かめています。英小文字・数字・ハイフン以外の文字（`.`・空白・全角文字など）を含む名前は、値がありません（正規表現の文字クラスで拒否されるので、アンダースコアの値で代表させています）。
   - [Bean 名]：PascalCase でない形を 4 種類確かめています。数字で始まる Bean 名（`1St` など）の値はありません。
 - このクラスでは ◯ が付かない行：ありません。
-- サブコマンドの解決（Bean 名で `SubCommand` の Bean を取る、`SubCommand` でない Bean を除く、使い方の一覧に出す、予約した `help` を除く）は、【他クラス】`CliLauncherTest` の `returnsErrorWithUsage`・`helpIsReservedForBuiltIn` で確かめています。
+- サブコマンドの解決（Bean 名で `SubCommand` の Bean を取る、`SubCommand` でない Bean を除く、使い方の一覧に出す、予約した `help` を除く）は、【他クラス】`SubCommandResolutionTest` の `returnsErrorWithUsage`・`helpIsReservedForBuiltIn` で確かめています。
 """
 emit(sys.argv[2], head, rows, cols, tail, expect_unmarked=[])

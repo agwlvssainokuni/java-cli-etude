@@ -159,7 +159,7 @@ tail = """
 
 - 1 つの `@Test` に入っている独立した検証は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています。9 メソッドで 32 列です。
 - 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（仕様書 5.5）。`reportsFirstErrorInArgumentOrderThenMissing` と `reportsAllMissingRequiredInDefinitionOrder` で確かめています。
-- 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliLauncherTest` の `returnsErrorOnInvalidArguments` で確かめています。
+- 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`SubCommandResolutionTest` の `returnsErrorOnInvalidArguments` で確かめています。
 - アサーションの弱い列：
   - C15〜C18・C21〜C27：メッセージだけで、例外の型（`ArgumentException`）を確かめていません（OU-2.1 に ◯ がありません）。メッセージの文言で `ArgumentSpec#parse` の誤りと判断できるので、組み合わせとしては足ります。
   - C20：例外の型だけを確かめ、メッセージを確かめていません。

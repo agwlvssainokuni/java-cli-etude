@@ -1,0 +1,142 @@
+# Copyright 2026 agwlvssainokuni
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+"""SubCommandExecutionTest のマトリクス型 PCL の定義（行・列・前置き・メモ）。generate.py から、tools のディレクトリと出力先を引数にして実行する。"""
+import sys; sys.path.insert(0, sys.argv[1]); from pcl import *
+rows = rows_of("""
+IN-1 起動の設定（Spring Boot のパラメータ）
+IN-1.1 基底ディレクトリ：存在するディレクトリ（一時ディレクトリ）
+IN-1.2 機能ID 領域 `count-lines` を設定
+IN-1.3 ほかのパラメータ（`--logging...`・`--spring.main...`）をサブコマンドの前と引数の間に置く
+IN-2 サブコマンド名
+IN-2.1 該当する `SubCommand` の Bean がある
+IN-3 実行するサブコマンド
+IN-3.1 `hello`（テスト用。事例と同じ形。`name`・`times` を受け取る。ファイルを扱わない）
+IN-3.2 `count-lines`（テスト用。事例と同じ形。ファイルを扱う。`run-name` を任意で受け取る。`dry-run` を宣言する）
+IN-3.3 `warn`（テスト用。警告を返す。`run-name` を任意で受け取る）
+IN-3.4 `fail-hard`（テスト用。例外を投げる。引数の仕様は既定（引数なし））
+IN-3.5 `throw-error`（テスト用。`Exception` でない `Error`（`AssertionError`）を投げる）
+IN-3.6 `null-type`（テスト用。引数の型の変換の関数が `null` を返す）
+IN-3.7 `secret`（テスト用。秘密の値 `token` を受け取る）
+IN-4 サブコマンドの引数
+IN-4.1 仕様どおり
+IN-4.2 仕様にない名前（`nme=x`）
+IN-4.3 型は正しいが、サブコマンドが受け付けない値（`hello times=0`）
+IN-5 実行識別名（`run-name`）
+IN-5.1 受け取るサブコマンドに、正しい値を指定
+IN-5.2 受け取るサブコマンドで省略
+IN-6 試しに動かす指定（`dry-run`）
+IN-6.1 宣言したサブコマンドに `dry-run=true`
+IN-6.2 宣言したサブコマンドで省略
+IN-6.3 宣言していないサブコマンドに指定
+IN-7 ファイルの状態（`count-lines`）
+IN-7.1 機能ID 領域に、行のある入力ファイルがある
+IN-7.2 `output` を指定
+IN-8 起動するアプリケーション（`CliLauncher.run` に渡す構成クラス）
+IN-8.1 構成クラスの配列（`TestApplication`・`ProbeCommands`。`run(Class<?>[], ...)`）
+OU-1 終了コード
+OU-1.1 0（正常）
+OU-1.2 4（警告）
+OU-1.3 8（異常）
+OU-2 標準出力・ログ
+OU-2.1 サブコマンドの出力（`Hello, ...!`）
+OU-2.2 `times` の回数だけ出力
+OU-2.3 失敗の理由がログに出る（例外のメッセージ・クラス名）
+OU-2.4 サブコマンドは実行されない（出力がない）
+OU-2.5 開始のログ（サブコマンド名と、省略時の値を含む引数）
+OU-2.6 終了のログ（終了状態と終了コード。正常の列では経過時間の形 `1.234s` も確かめる）
+OU-2.7 失敗のログ（サブコマンド名）
+OU-2.8 開始のログを出さない
+OU-2.9 プログラムの誤りとして異常終了を記録する（「解釈できません」と使い方を出さない）
+OU-2.10 開始のログで、秘密の値を `***` にする（値を出力・ログのどこにも出さない）
+OU-2.11 開始のログを「サブコマンドを開始します（dry-run）」にし、引数に `dry-run=true` を出す（省略時は `dry-run=false`）
+OU-3 標準エラー
+OU-3.1 引数の誤りのメッセージ（未定義・解釈できない・必須）
+OU-3.2 サブコマンドが出した誤りのメッセージ（`times は 1 以上にしてください: 0`）
+OU-4 実行中の束縛と文脈
+OU-4.1 機能ID（`ExecutionContext.FUNCTION_ID`）がサブコマンド名
+OU-4.2 実行識別名（`ExecutionContext.RUN_NAME`）が指定した値
+OU-4.3 実行識別名を束縛しない
+OU-4.4 `CommandContext#runName()` が指定した値
+OU-4.5 `CommandContext#runName()` が空
+OU-4.6 `CommandContext#name()` がサブコマンド名
+OU-4.7 サブコマンドは、秘密の値を指定した値のまま受け取る
+OU-5 ファイル
+OU-5.1 `output` に行数を書く（機能ID 領域）
+OU-5.2 `dry-run=true` なら `output` に書かない（サブコマンドが `context.dryRun()` を受け取る）
+""")
+cols = cols_of("""
+C01: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-4.1 IN-8.1 OU-1.1 OU-2.1
+C02: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-4.1 IN-8.1 OU-2.5 OU-2.6
+C03: IN-1.1 IN-1.2 IN-2.1 IN-3.3 IN-5.1 IN-8.1 OU-2.5 OU-2.6
+C04: IN-1.1 IN-1.2 IN-2.1 IN-3.4 IN-8.1 OU-2.5 OU-2.6 OU-2.7
+C05: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-4.2 IN-8.1 OU-2.8
+C06: IN-1.1 IN-1.2 IN-1.3 IN-2.1 IN-3.1 IN-4.1 IN-8.1 OU-1.1 OU-2.1
+C07: IN-1.1 IN-1.2 IN-2.1 IN-3.3 IN-5.1 IN-8.1 OU-1.2 OU-4.1 OU-4.2 OU-4.4 OU-4.6
+C08: IN-1.1 IN-1.2 IN-2.1 IN-3.3 IN-5.2 IN-8.1 OU-1.2 OU-4.1 OU-4.3 OU-4.5 OU-4.6
+C09: IN-1.1 IN-1.2 IN-2.1 IN-3.4 IN-8.1 OU-1.3 OU-2.3
+C10: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-4.1 IN-8.1 OU-1.1 OU-2.1 OU-2.2
+C11: IN-1.1 IN-1.2 IN-2.1 IN-3.5 IN-8.1 OU-1.3 OU-2.3
+C12: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-4.3 IN-8.1 OU-1.3 OU-2.4 OU-2.6 OU-3.2
+C13: IN-1.1 IN-1.2 IN-2.1 IN-3.6 IN-4.1 IN-8.1 OU-1.3 OU-2.8 OU-2.9
+C14: IN-1.1 IN-1.2 IN-2.1 IN-3.7 IN-4.1 IN-8.1 OU-1.1 OU-2.10 OU-4.7
+C15: IN-1.1 IN-1.2 IN-2.1 IN-3.2 IN-4.1 IN-6.1 IN-7.1 IN-7.2 IN-8.1 OU-1.1 OU-2.11 OU-5.2
+C16: IN-1.1 IN-1.2 IN-2.1 IN-3.2 IN-4.1 IN-6.2 IN-7.1 IN-7.2 IN-8.1 OU-2.11 OU-5.1
+C17: IN-1.1 IN-1.2 IN-2.1 IN-3.1 IN-6.3 IN-8.1 OU-1.3 OU-3.1
+""")
+head = """
+# マトリクス型 PCL：`SubCommandExecutionTest`（サブコマンドの実行）
+
+対象：`src/test/java/cherry/cli/SubCommandExecutionTest.java`
+仕様：`README.md` の「使い方」「サブコマンドの作り方」「設定（`cli.*`）」、[仕様書](../specification.md) の 4・6〜8 章
+
+解決できたサブコマンドの実行を確かめます：終了コード、出力、開始・終了・失敗のログ、機能ID と実行識別名の束縛、秘密の値、`dry-run`、プログラムの誤り。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
+
+- 実行には、`CliTestSupport` の道具（仕組みが配る `CliTester`）を使います。`cli()` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置いた道具です。`cliWithoutFileSpace()` は設定を付けません。`capture(...)` は、その実行の終了コードと標準出力・標準エラーを返します（ログは標準出力）。
+- アプリケーションの代わりに、自動構成だけを有効にした `TestApplication` と、テスト用のサブコマンドの構成クラス `ProbeCommands` を使います。`hello`・`count-lines` は、事例のサブコマンドと同じ形のテスト用の実装です（仕組みのテストが事例に依存しないため）。
+- `warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外、`throw-error` は `Error`（`AssertionError`）を投げます。`null-type` は、引数の型の変換の関数が `null` を返します。`secret` は、秘密の値 `token` を受け取って記録します。
+"""
+tail = """
+## 2. 列（チェック項目）とJUnitテストの対応表
+
+- C01: `runsSubcommandWithArguments` — `hello name=CLI` を実行し、出力して 0 で終わる
+- C02: `logsStartWithArgumentsAndEndWithStatus`（`hello name=CLI`） — 開始のログに省略時の値 `times=1` を含む引数、終了のログに `NORMAL(0)`
+- C03: `logsStartWithArgumentsAndEndWithStatus`（`warn run-name=run-1`） — 開始のログに `run-name`、終了のログに `WARNING(4)`
+- C04: `logsStartWithArgumentsAndEndWithStatus`（`fail-hard`） — 開始のログ（引数なし）、失敗のログ、終了のログに `ERROR(8)`
+- C05: `logsStartWithArgumentsAndEndWithStatus`（`hello nme=x`） — 引数の誤りでは開始のログを出さない
+- C06: `separatesSpringParametersFromSubcommandArguments` — `--` で始まる引数を前と間に置いても、サブコマンドの引数と区別する
+- C07: `returnsWarningAndBindsFunctionIdAndRunName`（`run-name=run-1`） — 警告の 4、サブコマンド名、機能ID と実行識別名の束縛、`runName()` の値
+- C08: `returnsWarningAndBindsFunctionIdAndRunName`（`run-name` を省略） — 警告の 4、実行識別名を束縛せず、`runName()` は空
+- C09: `returnsErrorOnException` — サブコマンドの例外を記録して 8
+- C10: `runsSubcommandWithTypedArguments` — 整数の引数 `times=2` で 2 回出力する
+- C11: `returnsErrorOnErrorThrown` — `Error` を投げても 8 で終わり、メッセージが出る
+- C12: `helloReturnsErrorOnNonPositiveTimes`（`hello times=0`） — サブコマンドが `ERROR` を返して 8、挨拶は出さず、誤りを標準エラーに出し、終了のログに `ERROR(8)`
+- C13: `returnsErrorWithoutUsageWhenConverterReturnsNull`（`null-type v=x`） — 変換の関数が `null` を返すと、使い方を出さず異常終了として記録し 8
+- C14: `masksSensitiveArgumentsInLogs`（`secret user=u token=t0k3n`） — 開始のログは `token=***` で、値はどこにも出ない。サブコマンドは値をそのまま受け取る
+- C15: `dryRunIsPassedToSubcommandAndLogged`（`dry-run=true`） — 開始のログに（dry-run）と `dry-run=true` を出し、`output` には書かない
+- C16: `dryRunIsPassedToSubcommandAndLogged`（省略） — 開始のログは `dry-run=false` で、`output` に書く
+- C17: `dryRunIsPassedToSubcommandAndLogged`（`hello dry-run=true`） — 宣言していないサブコマンドでは、未定義の引数として 8
+
+## 3. 変換メモ・抜け漏れ/要確認事項
+
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。11 メソッドで 17 列です。
+- 開始・終了のログは、INFO で出ます（このテストは `application.yml` を持たず、Spring Boot の既定のログのレベル INFO で動きます）。事例の `application.yml` の設定で出ることは、事例の `SampleApplicationTest` で確かめています。
+- `Error` は、Runner の `catch (Exception e)` を抜けます。Spring Boot が「Application run failed」として記録し、`IllegalStateException` に包んで投げるので、起動の失敗と同じ経路（`CliLauncher.run` の `catch (RuntimeException e)`）で 8 になります。このとき、Runner の失敗のログと終了のログは出ません（その列では、終了のログ・失敗のログの行に ◯ を付けていません）。
+- 中断のときの実行（割り込み・中断のログ）は、【他クラス】`ShutdownTest`・`ShutdownGuardTest` で確かめています。
+- アサーションの弱い列：
+  - C02〜C05：ログだけを確かめ、終了コードを確かめていません（同じ実行の終了コードは、ほかの列で確かめています）。
+- このクラスでは ◯ が付かない行：ありません。
+"""
+emit(sys.argv[2], head, rows, cols, tail, expect_unmarked=[])

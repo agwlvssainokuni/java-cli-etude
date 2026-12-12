@@ -109,7 +109,7 @@ tail = """
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - 1 つの `@Test` に入っている独立した検証は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています。4 メソッドで 16 列です。
-- 実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは【他クラス】`CliLauncherTest` の `returnsWarningAndBindsFunctionIdAndRunName` で、`dry-run` の開始のログとサブコマンドが受け取ることは【他クラス】`CliLauncherTest` の `dryRunIsPassedToSubcommandAndLogged` で確かめています。
+- 実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは【他クラス】`SubCommandExecutionTest` の `returnsWarningAndBindsFunctionIdAndRunName` で、`dry-run` の開始のログとサブコマンドが受け取ることは【他クラス】`SubCommandExecutionTest` の `dryRunIsPassedToSubcommandAndLogged` で確かめています。
 - アサーションの弱い列：
   - C02・C03・C07：メッセージだけで、例外の型（`ArgumentException`）を確かめていません（OU-2.1 に ◯ がありません）。メッセージの文言で `ArgumentSpec#parse` の誤りと判断できるので、組み合わせとしては足ります。
   - C04：例外の型だけを確かめ、メッセージを確かめていません。
