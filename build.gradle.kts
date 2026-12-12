@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import net.ltgt.gradle.errorprone.errorprone
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+import java.util.concurrent.Callable
+
+plugins {
+    java
+    id("org.springframework.boot") version "4.2.0"
+    id("net.ltgt.errorprone") version "5.2.0"
+    id("com.diffplug.spotless") version "8.12.0"
+}
+
+group = "cherry.cli"
+version = "0.0.0"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// 依存の版は Spring Boot の BOM（Gradle の platform）でそろえる。
+// Web は使わないので spring-boot-starter だけを入れる（実行可能 JAR は bootJar で作る）。
+dependencies {
+    implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    implementation("org.springframework.boot:spring-boot-starter")
+    implementation("cherry.filespace:java-file-space-manager")
+
+    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.uber.nullaway:nullaway:0.14.4")
+
+    testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation(testFixtures("cherry.filespace:java-file-space-manager"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// NullAway の設定（Error Prone の引数の列）。基盤と同じ値を使う。
+val nullAwayArgs = listOf(
+    "-Xep:NullAway:ERROR",
+    "-XepOpt:NullAway:OnlyNullMarked=true",
+    "-XepOpt:NullAway:JSpecifyMode=true",
+)
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+// 実行可能 JAR の名前を固定する（java -jar build/libs/java-cli-etude.jar で起動する）。
+tasks.bootJar {
+    archiveFileName = "${project.name}.jar"
+}
+
+// 実行可能 JAR だけを作る（plain の JAR は作らない）。
+tasks.jar {
+    enabled = false
+}
+
+// -Xlint:all -Werror により、Error Prone の警告もビルドの失敗になる。
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-parameters"))
+}
+
+// ライセンスヘッダ（LICENSE の付録の定型文）。基盤の build.gradle.kts と同じ文面を使う。
+val licenseHeader = listOf(
+    "/*",
+    " * Copyright \$YEAR agwlvssainokuni",
+    " *",
+    " * Licensed under the Apache License, Version 2.0 (the \"License\");",
+    " * you may not use this file except in compliance with the License.",
+    " * You may obtain a copy of the License at",
+    " *",
+    " *     http://www.apache.org/licenses/LICENSE-2.0",
+    " *",
+    " * Unless required by applicable law or agreed to in writing, software",
+    " * distributed under the License is distributed on an \"AS IS\" BASIS,",
+    " * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.",
+    " * See the License for the specific language governing permissions and",
+    " * limitations under the License.",
+    " */",
+    "",
+).joinToString("\n", postfix = "\n")
+
+val javaHeaderDelimiter = """(package |import |/\*\*|@)"""
+
+// ライセンスヘッダの付与（spotlessApply）と確認（spotlessCheck。check に含まれる）。
+spotless {
+    java {
+        licenseHeader(licenseHeader, javaHeaderDelimiter)
+    }
+    format("javaPackageInfo") {
+        target(files(Callable { sourceSets.map { it.allJava.matching { include("**/package-info.java") } } }))
+        licenseHeader(licenseHeader, javaHeaderDelimiter)
+    }
+    kotlinGradle {
+        licenseHeader(licenseHeader, """(?!/\*)\S""")
+    }
+}
+
+// NullAway は本体（main）だけで有効にする。
+tasks.named<JavaCompile>("compileJava") {
+    options.errorprone.errorproneArgs.addAll(nullAwayArgs)
+}
+
+// test では、NullAway だけを無効にする（Error Prone のほかのチェックは残す）。
+tasks.named<JavaCompile>("compileTestJava") {
+    options.errorprone.errorproneArgs.add("-Xep:NullAway:OFF")
+}

@@ -1,0 +1,73 @@
+# java-cli-etude
+
+Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の仕組みです。
+
+## ビルド
+
+ファイル操作の基盤 [java-file-space-manager](https://github.com/agwlvssainokuni/java-file-space-manager) を git submodule（`vendor/java-file-space-manager`）に置き、Gradle の複合ビルド（`includeBuild`）で取り込みます。
+
+```sh
+git submodule update --init
+./gradlew build          # build/libs/java-cli-etude.jar
+```
+
+## 使い方
+
+```sh
+java -jar build/libs/java-cli-etude.jar [--spring.prop=value ...] <subcommand> [name=value ...]
+```
+
+- `--` で始まる引数は Spring Boot のパラメータ（`--aaa.bbb=ccc`）です。位置はどこでもかまいません。
+- それ以外の引数のうち、先頭がサブコマンド名（kebab-case）、残りがサブコマンドの引数（`name=value`）です。
+- 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
+
+```sh
+java -jar build/libs/java-cli-etude.jar hello name=world
+java -jar build/libs/java-cli-etude.jar \
+    --cli.file-space.base-directory=/var/app/data \
+    --cli.file-space.spaces.count-lines=functions/count-lines \
+    count-lines file=in.txt output=out/count.txt
+```
+
+## サブコマンドの作り方
+
+`SubCommand` を実装し、サブコマンド名を PascalCase にした名前で Bean にします（`count-lines` → `CountLines`）。
+
+```java
+@Component("CountLines")
+public class CountLines implements SubCommand {
+
+    @Override
+    public ArgumentSpec argumentSpec() {
+        return ArgumentSpec.builder()
+                .required("file", "入力ファイル")
+                .optional("output", "出力ファイル")
+                .optional("encoding", "UTF-8", "文字コード")
+                .build();
+    }
+
+    @Override
+    public ExitStatus execute(CommandContext context) throws Exception {
+        String file = context.arguments().get("file");
+        FileSpaceManager manager = context.fileSpaceManager();
+        ...
+        return ExitStatus.NORMAL;
+    }
+}
+```
+
+- 引数は `ArgumentSpec` で検証してから渡します。`name=value` の形でないもの、未定義の名前、重複、必須の欠落は `8` になり、使い方を標準エラーに出します。
+- ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は初回に開き、終了時に閉じます。
+- 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。`--cli.run-name=...` を指定すると、実行識別名（`ExecutionContext.RUN_NAME`）も束縛します。
+
+## 設定（`cli.*`）
+
+| プロパティ | 内容 |
+|---|---|
+| `cli.run-name` | 実行識別名（任意） |
+| `cli.file-space.base-directory` | 基底ディレクトリ `app`。指定したときだけファイル領域が有効になる。あらかじめ作っておく |
+| `cli.file-space.temp-space` | 一時領域のサブパス（既定 `temp`） |
+| `cli.file-space.spaces.<機能ID>` | 機能ID 領域のサブパス。機能ID はサブコマンド名 |
+| `cli.file-space.shared-spaces.<ID>.*` | 共用領域（`sub-path`、`function-ids`） |
+| `cli.file-space.run-spaces[n].*` | 実行領域（`function-id`、`run-name`、`sub-path`） |
+| `cli.file-space.transfers[n].*` | 許可ルール（`from`、`to`、`actions`） |

@@ -1,0 +1,175 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.cli;
+
+import cherry.cli.core.ArgumentSpec;
+import cherry.cli.core.CommandContext;
+import cherry.cli.core.ExitStatus;
+import cherry.cli.core.SubCommand;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import cherry.filespace.ExecutionContext;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+
+/** コマンドラインから終了コードまでを、実際に Spring Boot を起動して確かめる。 */
+@ExtendWith(OutputCaptureExtension.class)
+class CliApplicationTest {
+
+    @TempDir
+    Path baseDir;
+
+    /** テスト用のサブコマンド。コンポーネントスキャンの対象にしないよう、注釈を付けずに構成として渡す。 */
+    static class ProbeCommands {
+
+        static final List<String> bound = new ArrayList<>();
+
+        @Bean("Warn")
+        SubCommand warn() {
+            return new SubCommand() {
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.none();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    bound.add(ExecutionContext.FUNCTION_ID.get());
+                    bound.add(ExecutionContext.RUN_NAME.isBound() ? ExecutionContext.RUN_NAME.get() : "-");
+                    return ExitStatus.WARNING;
+                }
+            };
+        }
+
+        @Bean("FailHard")
+        SubCommand failHard() {
+            return new SubCommand() {
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.none();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    throw new IllegalStateException("boom");
+                }
+            };
+        }
+
+        @Bean("NotCommand")
+        String notCommand() {
+            return "x";
+        }
+    }
+
+    private static int run(String... args) {
+        return CliApplication.run(new Class<?>[] {CliApplication.class, ProbeCommands.class}, args);
+    }
+
+    @Test
+    void runsSubcommandWithArguments(CapturedOutput output) {
+        assertThat(run("hello", "name=CLI")).isZero();
+        assertThat(output.getOut()).contains("Hello, CLI!");
+    }
+
+    @Test
+    void separatesSpringParametersFromSubcommandArguments(CapturedOutput output) {
+        assertThat(run("--logging.level.cherry.cli=warn", "hello", "--spring.main.lazy-initialization=true", "name=x"))
+                .isZero();
+        assertThat(output.getOut()).contains("Hello, x!");
+    }
+
+    @Test
+    void returnsWarningAndBindsFunctionIdAndRunName() {
+        ProbeCommands.bound.clear();
+        assertThat(run("--cli.run-name=run-1", "warn")).isEqualTo(4);
+        assertThat(ProbeCommands.bound).containsExactly("warn", "run-1");
+    }
+
+    @Test
+    void returnsErrorOnException(CapturedOutput output) {
+        assertThat(run("fail-hard")).isEqualTo(8);
+        assertThat(output).contains("boom");
+    }
+
+    @Test
+    void returnsErrorWithUsage(CapturedOutput output) {
+        assertThat(run()).isEqualTo(8);
+        assertThat(output.getErr()).contains("サブコマンドを指定してください").contains("count-lines").contains("fail-hard")
+                .doesNotContain("not-command");
+
+        assertThat(run("no-such")).isEqualTo(8);
+        assertThat(run("Hello")).isEqualTo(8);
+        assertThat(run("not-command")).isEqualTo(8);
+        assertThat(output.getErr()).contains("不明なサブコマンドです: no-such");
+    }
+
+    @Test
+    void returnsErrorOnInvalidArguments(CapturedOutput output) {
+        assertThat(run("hello", "nme=x")).isEqualTo(8);
+        assertThat(output.getErr()).contains("未定義の引数です: nme").contains("name=...");
+        assertThat(run("count-lines")).isEqualTo(8);
+        assertThat(output.getErr()).contains("必須の引数がありません: file");
+    }
+
+    @Test
+    void countsLinesInFileSpace(CapturedOutput output) throws IOException {
+        Path own = Files.createDirectories(baseDir.resolve("functions/count-lines"));
+        Files.writeString(own.resolve("in.txt"), "a\nb\nc\n");
+        Files.writeString(own.resolve("empty.txt"), "");
+        String[] spring = {
+            "--cli.file-space.base-directory=" + baseDir,
+            "--cli.file-space.spaces.count-lines=functions/count-lines",
+        };
+
+        assertThat(run(concat(spring, "count-lines", "file=in.txt", "output=out/result.txt"))).isZero();
+        assertThat(Files.readString(own.resolve("out/result.txt"), StandardCharsets.UTF_8)).isEqualTo("3\n");
+
+        assertThat(run(concat(spring, "count-lines", "file=empty.txt"))).isEqualTo(4);
+        assertThat(run(concat(spring, "count-lines", "file=missing.txt"))).isEqualTo(8);
+        assertThat(run(concat(spring, "count-lines", "file=../outside.txt"))).isEqualTo(8);
+        assertThat(output).contains("InvalidSpacePathException");
+    }
+
+    @Test
+    void returnsErrorWhenFileSpaceIsNotConfigured(CapturedOutput output) {
+        assertThat(run("count-lines", "file=in.txt")).isEqualTo(8);
+        assertThat(output).contains("ファイル領域が設定されていません");
+    }
+
+    @Test
+    void returnsErrorWhenStartupFails() {
+        assertThat(run("--cli.file-space.base-directory=" + baseDir.resolve("missing"), "hello")).isEqualTo(8);
+    }
+
+    private static String[] concat(String[] head, String... tail) {
+        String[] all = new String[head.length + tail.length];
+        System.arraycopy(head, 0, all, 0, head.length);
+        System.arraycopy(tail, 0, all, head.length, tail.length);
+        return all;
+    }
+}
