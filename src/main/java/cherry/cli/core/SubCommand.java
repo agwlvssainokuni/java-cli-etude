@@ -24,6 +24,7 @@ import cherry.cli.core.argument.ArgumentSpec;
  * <p><strong>Bean 名</strong>：サブコマンド名（kebab-case）を PascalCase にしたものを Bean 名にする。
  * たとえばサブコマンド {@code count-lines} は、Bean 名 {@code CountLines} で登録する
  * （{@code @Component("CountLines")}）。対応は {@link cherry.cli.core.runner.SubCommandNames} を参照。
+ * {@code help} は使い方を出す組み込みのサブコマンドのために予約していて、Bean 名 {@code Help} のサブコマンドは呼べない。
  *
  * <p><strong>引数</strong>：{@link #argumentSpec()} が返す仕様にしたがって、{@code name=value} の形の引数を解析し、
  * 検証済みの値を {@link CommandContext#arguments()} で渡す。仕様に反する引数は、{@link #execute} を呼ぶ前に

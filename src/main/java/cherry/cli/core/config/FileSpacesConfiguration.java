@@ -50,6 +50,10 @@ import org.springframework.context.annotation.Bean;
 @EnableConfigurationProperties(CliProperties.class)
 public class FileSpacesConfiguration {
 
+    /** 自動構成を作る（Spring が呼ぶ）。 */
+    public FileSpacesConfiguration() {
+    }
+
     /**
      * {@link FileSpaces} の Bean を作る。
      *

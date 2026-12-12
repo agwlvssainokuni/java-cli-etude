@@ -32,10 +32,18 @@ plugins {
 group = "cherry.cli"
 version = "0.0.0"
 
+// 配布物には、本体と testFixtures の jar に加えて、ソースと Javadoc の jar も含める（IDE で参照するため）。基盤と同じ。
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
     }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+// assemble は testFixtures の jar を作らないので、配布物として作るように加える。
+tasks.assemble {
+    dependsOn(tasks.named("testFixturesJar"))
 }
 
 repositories {
@@ -91,6 +99,17 @@ tasks.jacocoTestReport {
         html.required = true
         xml.required = true
         csv.required = false
+    }
+}
+
+// Javadoc は日本語で書いているので、ソースと出力の文字コードを UTF-8 にそろえる。
+// 警告（Javadoc の書き漏れなど）もビルドの失敗にする（-Xwerror）。
+tasks.withType<Javadoc>().configureEach {
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        docEncoding = "UTF-8"
+        charSet = "UTF-8"
+        addBooleanOption("Xwerror", true)
     }
 }
 

@@ -16,6 +16,8 @@ git submodule update --init
 
 事例は別の Gradle のビルドです。仕組みのビルドを複合ビルドで取り込み、仕組みはさらに基盤を取り込みます。
 
+CI（`.github/workflows/ci.yml`）は、`main` への push と pull request のたびに、Ubuntu・macOS・Windows で仕組みと事例をそれぞれ `./gradlew build` し、PCL を `python3 docs/pcl/tools/generate.py --check` で検査します。
+
 ## 使い方
 
 ```sh
@@ -25,6 +27,7 @@ java -jar <アプリケーションの jar> [--spring.prop=value ...] <subcomman
 - `--` で始まる引数は Spring Boot のパラメータ（`--aaa.bbb=ccc`）です。位置はどこでもかまいません。
 - それ以外の引数のうち、先頭がサブコマンド名（kebab-case）、残りがサブコマンドの引数（`name=value`）です。
 - 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
+- 組み込みの `help` は、使い方を標準出力に出して `0` で終わります。`help` は全体の使い方とサブコマンドの一覧、`help <subcommand>` はそのサブコマンドの引数です。`help` は予約した名前で、Bean 名 `Help` のサブコマンドは呼べません。
 
 ```sh
 cd examples/cli-sample
@@ -70,6 +73,7 @@ public class MyApplication {
 次の例は、事例の `count-lines`（`examples/cli-sample`）です。
 引数は `ArgumentSpec.builder()` の型名のメソッドで定義し、型名のゲッターで名前を指定して取り出します。
 型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
+パスワードやトークンなどの秘密の値は、直後に `sensitive()` を付けます（`optional()` の前でも後でもよい）。開始のログ（`asMap()`）、解析の誤りのメッセージ、使い方の省略時の値に、値の代わりに `***` を出します。取り出す値は、指定した値のままです。
 
 ```java
 @Component("CountLines")

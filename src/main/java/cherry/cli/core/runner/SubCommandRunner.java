@@ -48,6 +48,9 @@ import org.springframework.boot.ExitCodeGenerator;
  * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方（{@link UsagePrinter}）を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
  *
+ * <p>組み込みのサブコマンド {@code help} は、使い方を標準出力に出して {@link ExitStatus#NORMAL} にする
+ * （{@code help} は全体の使い方、{@code help <subcommand>} はそのサブコマンドの使い方）。開始・終了のログは出さない。
+ *
  * <p>Bean は自動構成（{@link SubCommandRunnerConfiguration}）が登録する。
  */
 public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
@@ -94,6 +97,9 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             return ExitStatus.ERROR;
         }
         String name = nonOptionArgs.getFirst();
+        if (SubCommandRegistry.HELP.equals(name)) {
+            return help(nonOptionArgs.subList(1, nonOptionArgs.size()));
+        }
         Optional<SubCommand> found = registry.find(name);
         if (found.isEmpty()) {
             err.println("不明なサブコマンドです: " + name);
@@ -121,6 +127,34 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         }
         log.info("サブコマンドを終了します: {} {}({})", name, status, status.code());
         return status;
+    }
+
+    /**
+     * 組み込みの {@code help}：使い方を標準出力に出す。
+     *
+     * @param targets {@code help} より後ろの引数（なし、またはサブコマンド名 1 つ）
+     * @return 使い方を出せたら {@link ExitStatus#NORMAL}、引数の誤りなら {@link ExitStatus#ERROR}
+     */
+    private ExitStatus help(List<String> targets) {
+        PrintStream err = System.err;
+        if (targets.isEmpty() || (targets.size() == 1 && SubCommandRegistry.HELP.equals(targets.getFirst()))) {
+            new UsagePrinter(System.out).printAll(registry.all());
+            return ExitStatus.NORMAL;
+        }
+        if (targets.size() > 1) {
+            err.println("help に指定できるサブコマンドは 1 つです: " + String.join(" ", targets));
+            new UsagePrinter(err).printAll(registry.all());
+            return ExitStatus.ERROR;
+        }
+        String target = targets.getFirst();
+        Optional<SubCommand> found = registry.find(target);
+        if (found.isEmpty()) {
+            err.println("不明なサブコマンドです: " + target);
+            new UsagePrinter(err).printAll(registry.all());
+            return ExitStatus.ERROR;
+        }
+        new UsagePrinter(System.out).print(target, found.get());
+        return ExitStatus.NORMAL;
     }
 
     /**

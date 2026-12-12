@@ -37,9 +37,19 @@ import org.jspecify.annotations.Nullable;
  * @param required 必須か
  * @param defaultValue 省略時の値（必須の引数では {@code null}。任意の引数で {@code null} なら、省略時は値なし）
  * @param description 使い方の表示に出す説明
+ * @param sensitive 秘密の値か（パスワード・トークンなど）。秘密の値は、記録（{@link Arguments#asMap()}・開始のログ）、
+ *     解析の誤りのメッセージ、使い方の省略時の値に出さず、{@value #MASKED} にする
  */
 public record Argument<T>(
-        String name, ArgumentType<T> type, boolean required, @Nullable T defaultValue, String description) {
+        String name,
+        ArgumentType<T> type,
+        boolean required,
+        @Nullable T defaultValue,
+        String description,
+        boolean sensitive) {
+
+    /** 秘密の値の代わりに出す文字列。 */
+    public static final String MASKED = "***";
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9._-]*");
 
@@ -51,6 +61,7 @@ public record Argument<T>(
      * @param required 必須か
      * @param defaultValue 省略時の値
      * @param description 説明
+     * @param sensitive 秘密の値か
      * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
      */
     public Argument {
@@ -63,6 +74,48 @@ public record Argument<T>(
         if (required && defaultValue != null) {
             throw new IllegalArgumentException("必須の引数に省略時の値は指定できません: " + name);
         }
+    }
+
+    /**
+     * 秘密でない定義を作る。
+     *
+     * @param name 引数名
+     * @param type 値の型
+     * @param required 必須か
+     * @param defaultValue 省略時の値
+     * @param description 説明
+     * @throws IllegalArgumentException 引数名が規則に合わない場合、必須の引数に省略時の値を指定した場合
+     */
+    public Argument(String name, ArgumentType<T> type, boolean required, @Nullable T defaultValue, String description) {
+        this(name, type, required, defaultValue, description, false);
+    }
+
+    /**
+     * この定義を、秘密の値として扱う定義を返す。
+     *
+     * @return 秘密の値として扱う定義（ほかは同じ）
+     */
+    public Argument<T> asSensitive() {
+        return new Argument<>(name, type, required, defaultValue, description, true);
+    }
+
+    /**
+     * 記録や使い方に出す省略時の値を返す。秘密の値なら {@value #MASKED}、そうでなければコマンドラインでの書き方。
+     *
+     * @return 省略時の値の表示。省略時の値がなければ空
+     */
+    public Optional<String> displayedDefaultValue() {
+        return sensitive ? Optional.ofNullable(defaultValue).map(_ -> MASKED) : formattedDefaultValue();
+    }
+
+    /**
+     * 記録に出す値を返す。秘密の値なら {@value #MASKED}、そうでなければそのまま。
+     *
+     * @param raw コマンドラインで指定した値
+     * @return 記録に出す値
+     */
+    public String displayedValue(String raw) {
+        return sensitive ? MASKED : raw;
     }
 
     /**

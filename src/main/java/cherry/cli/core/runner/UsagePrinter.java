@@ -37,7 +37,7 @@ final class UsagePrinter {
     }
 
     /**
-     * 全体の使い方と、サブコマンドの一覧を出す。
+     * 全体の使い方と、サブコマンドの一覧を出す。一覧の最後に、組み込みの {@code help} を出す。
      *
      * @param commands サブコマンド名からサブコマンドへの対応（この順に出す）
      */
@@ -45,6 +45,7 @@ final class UsagePrinter {
         out.println("使い方: java -jar <jar> [--spring.prop=value ...] <subcommand> [name=value ...]");
         out.println("サブコマンド:");
         commands.forEach((sub, command) -> out.printf("  %-20s %s%n", sub, command.description()));
+        out.printf("  %-20s %s%n", SubCommandRegistry.HELP, "使い方を出す（help <subcommand> で、サブコマンドの引数）");
     }
 
     /**
@@ -66,7 +67,7 @@ final class UsagePrinter {
         out.println("引数:");
         for (Argument<?> argument : arguments) {
             String note = argument.required() ? "必須"
-                    : argument.formattedDefaultValue().map(value -> "省略時: " + value).orElse("任意");
+                    : argument.displayedDefaultValue().map(value -> "省略時: " + value).orElse("任意");
             out.printf("  %-24s （%s）%s%n", argument.name() + "=<" + argument.type().displayName() + ">", note,
                     argument.description());
         }

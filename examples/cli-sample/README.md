@@ -39,6 +39,7 @@ dependencies {
 cd examples/cli-sample
 ./gradlew build                    # build/libs/cli-sample.jar
 mkdir -p clidata                   # 基底ディレクトリの既定値（application.yml の cli.file-space.base-directory）
+java -jar build/libs/cli-sample.jar help                  # サブコマンドの一覧（help hello で hello の引数）
 java -jar build/libs/cli-sample.jar hello name=world times=2
 java -jar build/libs/cli-sample.jar \
     --cli.file-space.spaces.count-lines=functions/count-lines \

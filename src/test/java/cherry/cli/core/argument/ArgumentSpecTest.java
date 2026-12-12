@@ -435,4 +435,45 @@ class ArgumentSpecTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("型 壊れた型 の変換の関数が null を返しました（null を返してはならない）");
     }
+
+    @Test
+    void masksSensitiveValuesInAsMap() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .string("user", "利用者")
+                .string("token", "トークン").sensitive()
+                .string("pin", "0000", "暗証番号").sensitive()
+                .build();
+        Arguments args = spec.parse(List.of("user=u", "token=t0k3n"));
+        assertThat(args.asMap()).containsExactly(entry("user", "u"), entry("token", "***"), entry("pin", "***"));
+        // 取り出す値は、指定した値・省略時の値のまま
+        assertThat(args.getString("token")).isEqualTo("t0k3n");
+        assertThat(args.getString("pin")).isEqualTo("0000");
+    }
+
+    @Test
+    void hidesSensitiveValueInParseError() {
+        ArgumentSpec spec = ArgumentSpec.builder().integer("pin", "暗証番号").sensitive().build();
+        assertThatThrownBy(() -> spec.parse(List.of("pin=secret-1")))
+                .isInstanceOf(ArgumentException.class)
+                .hasMessage("引数 pin の値を 整数 として解釈できません（秘密の値のため表示しない）");
+    }
+
+    @Test
+    void combinesSensitiveWithOptionalInEitherOrder() {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .string("a", "").sensitive().optional()
+                .string("b", "").optional().sensitive()
+                .build();
+        for (String name : List.of("a", "b")) {
+            Argument<?> argument = spec.argument(name).orElseThrow();
+            assertThat(argument.sensitive()).as(name).isTrue();
+            assertThat(argument.required()).as(name).isFalse();
+        }
+    }
+
+    @Test
+    void rejectsSensitiveBeforeAnyArgument() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().sensitive())
+                .isInstanceOf(IllegalStateException.class).hasMessage("sensitive() の前に引数を加えてください");
+    }
 }

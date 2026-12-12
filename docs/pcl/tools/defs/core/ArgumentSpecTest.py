@@ -32,7 +32,9 @@ IN-2.4.3 名前が規則に合わない（`--a`・空・数字や記号で始ま
 IN-2.4.4 予約した名前 `run-name` を `runName` 以外で定義
 IN-2.4.5 引数を加える前に `optional()`
 IN-2.4.6 必須でない引数の直後に `optional()`（省略時の値あり・`optional()` の重ね掛け）
+IN-2.4.7 引数を加える前に `sensitive()`
 IN-2.5 規則に合う名前（英字で始まり、英数字・`.`・`_`・`-` からなる）
+IN-2.6 秘密の値（`sensitive()`）
 IN-3 値の型（`ArgumentType`）
 IN-3.1 `STRING`
 IN-3.2 `INTEGER`
@@ -94,6 +96,7 @@ OU-1.5 省略時の値を、コマンドラインでの書き方の文字列に�
 OU-1.6 書き方の文字列を、もう一度解析できる
 OU-1.7 `asMap()` は、指定した引数を指定した順に、続けて省略時の値を補った引数を定義した順に並べる
 OU-1.8 `asMap()` は変更できない
+OU-1.9 `asMap()` は秘密の値を `***` にする（取り出す値は、指定した値・省略時の値のまま）
 OU-2 解析の誤り
 OU-2.1 `ArgumentException` になる
 OU-2.2 メッセージ：`name=value` の形で指定する
@@ -102,6 +105,7 @@ OU-2.4 メッセージ：重複
 OU-2.5 メッセージ：必須の引数がない（引数名）
 OU-2.6 メッセージ：型として解釈できない（引数名・型の名前・値）
 OU-2.7 メッセージ：欠けた必須の引数を、すべて定義した順に並べる
+OU-2.8 メッセージ：秘密の値は、値を出さない
 OU-3 定義の誤り
 OU-3.1 `IllegalArgumentException` になる
 OU-3.2 `IllegalStateException` になる（`optional()` の誤り）
@@ -109,6 +113,7 @@ OU-3.3 メッセージ：重複
 OU-3.4 メッセージ：予約した名前
 OU-3.5 メッセージ：引数名（`optional()` の誤り）
 OU-3.6 メッセージ：名前が規則に合わない（引数名）
+OU-3.7 メッセージ：`sensitive()` の前に引数がない
 OU-4 取り出しの誤り
 OU-4.1 `IllegalArgumentException` になる
 OU-4.2 `IllegalStateException` になる（値がない）
@@ -122,6 +127,7 @@ OU-5.3 `build()` で作った仕様は、あとの `add` の影響を受けな�
 OU-5.4 `ArgumentSpec.none()` と同じインスタンス
 OU-5.5 `acceptsRunName()` が宣言の有無を返す
 OU-5.6 `enumOf` は同じ列挙型に同じインスタンスを返す
+OU-5.7 `sensitive()` と `optional()` は、どちらの順で付けても両方が効く
 OU-6 報告する誤り
 OU-6.1 先に指定された引数の誤りだけを報告する
 OU-6.2 必須の引数の欠落より、指定された引数の誤りを報告する
@@ -199,25 +205,19 @@ types = [("string", "IN-3.1", "`abc`"), ("integer", "IN-3.2", "`-12`"), ("longVa
          ("enumeration", "IN-3.9", "`full`")]
 invalid = {"integer": "`1.5`", "longValue": "`1e3`", "decimal": "`abc`", "bool": "`0`", "date": "`2026-13-01`",
            "dateTime": "`2026-12-12`（時刻なし）", "charset": "`no-such-charset`", "enumeration": "`partial`"}
-extra = []
-for t, row, raw in types:
-    extra.append((f"IN-1.2 IN-2.1 {row} IN-4.1 IN-5.3 OU-1.1 OU-5.2",
-                  f"`typeNamedRequiredForm`（{t}） — 必須の形 `{t}(name, desc)` で定義し、{raw} を `get`・`find` の両方で取り出す"))
-formatted = {"string": "`d`", "integer": "`7`", "longValue": "`7`", "decimal": "`1E+3` を `1000`（指数表記にしない）",
-             "bool": "`true`", "date": "`2000-01-01`", "dateTime": "`2000-01-01T00:00`", "charset": "`UTF-8`",
-             "enumeration": "`DRY_RUN` を `dry-run`"}
-for t, row, raw in types:
-    extra.append((f"IN-1.2 IN-2.2 {row} IN-4.6 IN-5.3 IN-5.5 OU-1.2 OU-1.5 OU-1.6 OU-5.2",
-                  f"`typeNamedDefaultForm`（{t}） — 省略時の値ありの形で定義し、省略時の値を `get`・`find` の両方で取り出す。"
-                  f"`asMap()` と `formattedDefaultValue()` は書き方 {formatted[t]} を返し、その文字列をもう一度解析できる"))
-for t, row, raw in types:
-    extra.append((f"IN-1.2 IN-2.3 {row} IN-4.6 IN-5.3 OU-1.3 OU-5.2",
-                  f"`typeNamedOptionalForm`（{t}） — 必須の形に `optional()` を付け、省略すると `find` が空"))
-for t, row, raw in types:
-    if t in invalid:
-        extra.append((f"IN-1.2 IN-2.1 {row} IN-4.7 OU-2.1 OU-2.6",
-                      f"`typeNamedRejectsInvalidValue`（{t}） — {invalid[t]} は変換できない（メッセージ全体を確かめる）"))
-extra += [
+extra = [
+    ("IN-1.2 IN-2.1 IN-3.1 IN-3.2 IN-3.3 IN-3.4 IN-3.5 IN-3.6 IN-3.7 IN-3.8 IN-3.9 IN-4.1 IN-5.3 OU-1.1 OU-5.2",
+     "`typeNamedRequiredForm`（`typeCases()` の 9 つの型） — 必須の形 `xxx(name, desc)` で定義し、正しい値を `get`・`find` の両方で取り出す"
+     "（`abc`・`-12`・`10000000000`・`1.50`・`false`・`2026-12-12`・`2026-12-12T09:30:00`・`Shift_JIS`・`full`）"),
+    ("IN-1.2 IN-2.2 IN-3.1 IN-3.2 IN-3.3 IN-3.4 IN-3.5 IN-3.6 IN-3.7 IN-3.8 IN-3.9 IN-4.6 IN-5.3 IN-5.5 OU-1.2 OU-1.5 OU-1.6 OU-5.2",
+     "`typeNamedDefaultForm`（9 つの型） — 省略時の値ありの形で定義し、省略時の値を `get`・`find` の両方で取り出す。"
+     "`asMap()` と `formattedDefaultValue()` は書き方を返し、その文字列をもう一度解析できる"
+     "（`d`・`7`・`7`・`1E+3` を `1000`・`true`・`2000-01-01`・`2000-01-01T00:00`・`UTF-8`・`DRY_RUN` を `dry-run`）"),
+    ("IN-1.2 IN-2.3 IN-3.1 IN-3.2 IN-3.3 IN-3.4 IN-3.5 IN-3.6 IN-3.7 IN-3.8 IN-3.9 IN-4.6 IN-5.3 OU-1.3 OU-5.2",
+     "`typeNamedOptionalForm`（9 つの型） — 必須の形に `optional()` を付け、省略すると `find` が空"),
+    ("IN-1.2 IN-2.1 IN-3.2 IN-3.3 IN-3.4 IN-3.5 IN-3.6 IN-3.7 IN-3.8 IN-3.9 IN-4.7 OU-2.1 OU-2.6",
+     "`typeNamedRejectsInvalidValue`（`string` を除く 8 つの型） — 変換できない値は、型の名前つきの解析の誤り（メッセージ全体）"
+     "（`1.5`・`1e3`・`abc`・`0`・`2026-13-01`・`2026-12-12`（時刻なし）・`no-such-charset`・`partial`）"),
     ("IN-1.1 IN-8.1 OU-2.3 OU-6.1", "`reportsFirstErrorInArgumentOrderThenMissing`（`foo=1`・`limit=ten`） — 先にある未定義の引数を報告する"),
     ("IN-1.1 IN-8.2 OU-2.6 OU-6.1", "`reportsFirstErrorInArgumentOrderThenMissing`（`limit=ten`・`foo=1`） — 先にある型の誤りを報告する"),
     ("IN-1.1 IN-8.3 OU-2.6 OU-6.2", "`reportsFirstErrorInArgumentOrderThenMissing`（`limit=ten`、`file` なし） — 必須の欠落より型の誤りを報告する"),
@@ -233,24 +233,15 @@ extra += [
     ("IN-1.2 IN-2.1 IN-4.1 IN-4.6 OU-2.1 OU-2.5", "`reportsAllMissingRequiredInDefinitionOrder`（`d=x`・`a=y`） — 指定した順に関わらず、欠けた `b` だけを報告する（メッセージ全体）"),
     ("IN-1.2 IN-2.1 IN-2.2 IN-3.1 IN-4.1 IN-4.6 IN-5.5 OU-1.4 OU-1.7", "`asMapListsSpecifiedInGivenOrderThenDefaults`（並び） — `d=4`・`b=2` を指定した順に、続けて省略時の値の `a`・`c` を定義した順に並べる"),
     ("IN-1.2 IN-2.1 IN-2.2 IN-3.1 IN-4.1 IN-4.6 IN-5.5 OU-1.8", "`asMapListsSpecifiedInGivenOrderThenDefaults`（`put`） — 変更しようとすると `UnsupportedOperationException`"),
-    ("IN-1.2 IN-2.3 IN-3.9 IN-4.4 IN-4.12 IN-5.3 OU-1.1", "`enumIgnoresCaseAndSeparator`（`DRY_RUN`） — 大文字・アンダースコアの値を `DRY_RUN` に変換する"),
-    ("IN-1.2 IN-2.3 IN-3.9 IN-4.4 IN-4.5 IN-5.3 OU-1.1", "`enumIgnoresCaseAndSeparator`（`Dry-Run`） — 大文字と小文字の混在・ハイフンの値を `DRY_RUN` に変換する"),
-    ("IN-1.2 IN-2.3 IN-3.9 IN-4.12 IN-5.3 OU-1.1", "`enumIgnoresCaseAndSeparator`（`dry_run`） — 小文字・アンダースコアの値を `DRY_RUN` に変換する"),
-    ("IN-1.2 IN-2.3 IN-3.9 IN-4.4 IN-4.5 IN-5.3 OU-1.1", "`enumIgnoresCaseAndSeparator`（`DRY-RUN`） — 大文字・ハイフンの値を `DRY_RUN` に変換する"),
-    ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`a`） — この名前で定義し、`a=v` を取り出せる"),
-    ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`A1`） — この名前で定義し、`A1=v` を取り出せる"),
-    ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`a.b_c-1`） — この名前で定義し、`a.b_c-1=v` を取り出せる"),
-    ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`x-`） — この名前で定義し、`x-=v` を取り出せる"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（空文字） — 空の名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`1st`） — 数字で始まる名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`-a`） — ハイフンで始まる名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`.a`） — ドットで始まる名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`_a`） — アンダースコアで始まる名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`a b`） — 空白を含む名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`a=b`） — `=` を含む名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`引数`） — 英字以外の文字を含む名前は定義できない（メッセージ全体）"),
+    ("IN-1.2 IN-2.3 IN-3.9 IN-4.4 IN-4.5 IN-4.12 IN-5.3 OU-1.1", "`enumIgnoresCaseAndSeparator`（`DRY_RUN`・`Dry-Run`・`dry_run`・`DRY-RUN`） — 大文字と小文字、ハイフンとアンダースコアの違う値を、どれも `DRY_RUN` に変換する"),
+    ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`a`・`A1`・`a.b_c-1`・`x-`） — 規則に合う名前で定義し、`<名前>=v` を取り出せる"),
+    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（空文字・`1st`・`-a`・`.a`・`_a`・`a b`・`a=b`・`引数`） — 空、数字や記号で始まる、空白・`=`・英字以外の文字を含む名前は定義できない（メッセージ全体）"),
     ("IN-1.3 IN-2.1 IN-3.13 IN-4.1 OU-7.1 OU-7.2", "`converterReturningNullIsProgrammingError`（`parse`） — 解析は、引数名つきの `IllegalStateException` にし、原因に型の名前を出す"),
     ("IN-3.13 OU-7.1 OU-7.2", "`converterReturningNullIsProgrammingError`（`ArgumentType#parse`） — 型の変換そのものも `IllegalStateException` にする"),
+    ("IN-1.2 IN-2.1 IN-2.2 IN-2.6 IN-3.1 IN-4.1 IN-4.6 IN-5.3 IN-5.5 OU-1.1 OU-1.2 OU-1.9", "`masksSensitiveValuesInAsMap` — 秘密の `token`（指定）と `pin`（省略時の値）は `asMap()` で `***` になり、`getString` は元の値を返す"),
+    ("IN-1.2 IN-2.1 IN-2.6 IN-3.2 IN-4.7 OU-2.1 OU-2.8", "`hidesSensitiveValueInParseError`（`pin=secret-1`） — 解析の誤りのメッセージに、秘密の値を出さない（メッセージ全体）"),
+    ("IN-1.2 IN-2.3 IN-2.6 OU-5.2 OU-5.7", "`combinesSensitiveWithOptionalInEitherOrder` — `sensitive().optional()` と `optional().sensitive()` のどちらでも、秘密で任意になる"),
+    ("IN-2.4.7 OU-3.2 OU-3.7", "`rejectsSensitiveBeforeAnyArgument` — 引数を加える前に `sensitive()` は呼べない（メッセージ全体）"),
 ]
 mapping = []
 for n, (marks, text) in enumerate(extra, start=63):
@@ -338,17 +329,18 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）と、パラメータ化テストの値ごとに、列を分けました。28 メソッドで 130 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
-- 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63〜C71）、省略時の値ありの形と、その書き方（C72〜C80）、`optional()`（C81〜C89）、変換できない値（C90〜C97）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値の列がありません。
-- 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C98〜C101 で確かめています。
-- 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C72〜C80 で、独自の型（書き方の関数なし・あり）を C104〜C107 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。
+- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。32 メソッドで 90 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
+- 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63）、省略時の値ありの形と、その書き方（C64）、`optional()`（C65）、変換できない値（C66）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値を確かめていません。
+- 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C67〜C70 で確かめています。
+- 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C64 で、独自の型（書き方の関数なし・あり）を C73〜C76 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。
 - 階層ごとに見た偏り：
-  - [値の取り出し方]：`get(name, type)`・`find(name, type)` を直接使う列は、独自の型（C52・C53・C106）だけで、どれも `get` です。`find(name, type)` を直接使う列はありません。型名のゲッターはこれへの委譲なので、C63〜C89 でも通っています。
+  - [値の取り出し方]：`get(name, type)`・`find(name, type)` を直接使う列は、独自の型（C52・C53・C75）だけで、どれも `get` です。`find(name, type)` を直接使う列はありません。型名のゲッターはこれへの委譲なので、C63〜C65 でも通っています。
 - アサーションの弱い列：
-  - C15〜C18・C21〜C23・C44・C55・C56・C60・C98〜C101・C103：メッセージだけで、例外の型（`ArgumentException`）を確かめていません（OU-2.1 に ◯ がありません）。メッセージの文言で `ArgumentSpec#parse` の誤りと判断できるので、組み合わせとしては足ります。
+  - C15〜C18・C21〜C23・C44・C55・C56・C60・C67〜C70・C72：メッセージだけで、例外の型（`ArgumentException`）を確かめていません（OU-2.1 に ◯ がありません）。メッセージの文言で `ArgumentSpec#parse` の誤りと判断できるので、組み合わせとしては足ります。
   - C20・C57：例外の型だけを確かめ、メッセージを確かめていません。
   - C27・C28・C47・C49・C51・C53：例外の型だけを確かめ、メッセージを確かめていません。
   - C22・C32・C62：重複のメッセージは「重複」を含むことだけを確かめ、引数名を確かめていません。
+- 秘密の値（`sensitive()`）は、記録（`asMap()`）と解析の誤りのメッセージに出さないことをここで確かめています。使い方の省略時の値に出さないことは【他クラス】`UsagePrinterTest` の `masksSensitiveDefaultValue` で、開始のログに出さないことは【他クラス】`CliLauncherTest` の `masksSensitiveArgumentsInLogs` で確かめています。
 - このクラスでは ◯ が付かない行：ありません。
 - 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliLauncherTest` の `returnsErrorOnInvalidArguments`・`rejectsRunNameNotAcceptedOrInvalid` で確かめています。実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは、【他クラス】`CliLauncherTest` の `returnsWarningAndBindsFunctionIdAndRunName` で確かめています。
 """

@@ -27,6 +27,9 @@ import org.springframework.beans.factory.ListableBeanFactory;
  */
 final class SubCommandRegistry {
 
+    /** 組み込みの使い方のサブコマンド名。予約していて、Bean 名 {@code Help} のサブコマンドは引かない・一覧に出さない。 */
+    static final String HELP = "help";
+
     private final ListableBeanFactory beanFactory;
 
     /**
@@ -42,16 +45,20 @@ final class SubCommandRegistry {
      * サブコマンド名で Bean を引く。
      *
      * @param name サブコマンド名（kebab-case）
-     * @return サブコマンド。名前が kebab-case でない、該当する Bean がない、Bean が {@link SubCommand} でない場合は空
+     * @return サブコマンド。名前が kebab-case でない、該当する Bean がない、Bean が {@link SubCommand} でない、
+     *     予約した名前（{@value #HELP}）の場合は空
      */
     Optional<SubCommand> find(String name) {
+        if (HELP.equals(name)) {
+            return Optional.empty();
+        }
         return SubCommandNames.toBeanName(name)
                 .filter(bean -> beanFactory.containsBean(bean) && beanFactory.isTypeMatch(bean, SubCommand.class))
                 .map(bean -> beanFactory.getBean(bean, SubCommand.class));
     }
 
     /**
-     * すべてのサブコマンドを、サブコマンド名の順に返す。Bean 名が PascalCase でないものは含めない。
+     * すべてのサブコマンドを、サブコマンド名の順に返す。Bean 名が PascalCase でないものと、予約した名前（{@value #HELP}）は含めない。
      *
      * @return サブコマンド名からサブコマンドへの対応
      */
@@ -59,6 +66,7 @@ final class SubCommandRegistry {
         SortedMap<String, SubCommand> commands = new TreeMap<>();
         for (String bean : beanFactory.getBeanNamesForType(SubCommand.class)) {
             SubCommandNames.toSubcommand(bean)
+                    .filter(sub -> !HELP.equals(sub))
                     .ifPresent(sub -> commands.put(sub, beanFactory.getBean(bean, SubCommand.class)));
         }
         return commands;

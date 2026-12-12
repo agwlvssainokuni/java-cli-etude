@@ -315,6 +315,7 @@ public final class Arguments {
      *
      * <p>指定した引数を指定した順に並べ、続けて省略時の値を補った引数を定義した順に並べる。
      * 省略時の値は、コマンドラインでの書き方（{@link ArgumentType#format}）にしたもの。
+     * 秘密の値（{@link Argument#sensitive()}）は {@value Argument#MASKED} にする。
      *
      * @return 名前と文字列の値の対応（変更不可）
      */

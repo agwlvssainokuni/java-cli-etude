@@ -52,7 +52,7 @@ final class ArgumentParser {
                 throw new ArgumentException("引数が重複しています: " + name);
             }
             String value = raw.substring(eq + 1);
-            raws.put(name, value);
+            raws.put(name, argument.displayedValue(value));
             values.put(name, convert(argument, value));
         }
         List<String> missing = new ArrayList<>();
@@ -64,7 +64,7 @@ final class ArgumentParser {
             if (argument.required()) {
                 missing.add(argument.name());
             } else if (defaultValue != null) {
-                raws.put(argument.name(), argument.formattedDefaultValue().orElseThrow());
+                raws.put(argument.name(), argument.displayedDefaultValue().orElseThrow());
                 values.put(argument.name(), defaultValue);
             }
         }
@@ -84,8 +84,9 @@ final class ArgumentParser {
         try {
             converted = argument.type().apply(value);
         } catch (RuntimeException e) {
+            String shown = argument.sensitive() ? "（秘密の値のため表示しない）" : ": " + value;
             throw new ArgumentException("引数 " + argument.name() + " の値を " + argument.type().displayName()
-                    + " として解釈できません: " + value, e);
+                    + " として解釈できません" + shown, e);
         }
         if (converted == null) {
             throw new IllegalStateException("引数 " + argument.name() + " の値を変換できません", argument.type().nullResult());

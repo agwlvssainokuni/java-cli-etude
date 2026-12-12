@@ -116,7 +116,28 @@ public final class ArgumentSpecBuilder {
     }
 
     private static <T> Argument<T> withoutRequired(Argument<T> argument) {
-        return Argument.optional(argument.name(), argument.type(), argument.description());
+        return new Argument<>(argument.name(), argument.type(), false, null, argument.description(),
+                argument.sensitive());
+    }
+
+    /**
+     * 直前に加えた引数を、秘密の値（パスワード・トークンなど）として扱う。{@link #optional()} の前でも後でもよい。
+     *
+     * <p>秘密の値は、記録（{@link Arguments#asMap()}・開始のログ）、解析の誤りのメッセージ、使い方の省略時の値に出さず、
+     * {@value Argument#MASKED} にする。取り出す値（{@link Arguments#getString(String)} など）は、指定した値のまま。
+     *
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合
+     */
+    public ArgumentSpecBuilder sensitive() {
+        Argument<?> argument = last;
+        if (argument == null) {
+            throw new IllegalStateException("sensitive() の前に引数を加えてください");
+        }
+        Argument<?> sensitive = argument.asSensitive();
+        arguments.put(sensitive.name(), sensitive);
+        last = sensitive;
+        return this;
     }
 
     /**

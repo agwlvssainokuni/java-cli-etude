@@ -30,6 +30,10 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 public class SubCommandRunnerConfiguration {
 
+    /** 自動構成を作る（Spring が呼ぶ）。 */
+    public SubCommandRunnerConfiguration() {
+    }
+
     /**
      * サブコマンドの台帳を作る。
      *

@@ -260,6 +260,32 @@ class CliLauncherTest {
             };
         }
 
+        /** 秘密の値（token）を受け取る。 */
+        @Bean("Secret")
+        SubCommand secret() {
+            return new SubCommand() {
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.builder().string("user", "利用者").string("token", "トークン").sensitive().build();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    bound.add(context.arguments().getString("token"));
+                    return ExitStatus.NORMAL;
+                }
+            };
+        }
+
+        /** 予約した名前 help に当たる Bean。組み込みの help が優先し、呼ばれない。 */
+        @Bean("Help")
+        SubCommand userHelp() {
+            return _ -> {
+                System.out.println("利用者の help");
+                return ExitStatus.WARNING;
+            };
+        }
+
         /** SubCommand だが、Bean 名が PascalCase でない（サブコマンド名に変換できない）。 */
         @Bean("badName")
         SubCommand badName() {
@@ -679,6 +705,57 @@ class CliLauncherTest {
                 "--cli.file-space.run-spaces[0].run-name=r1", "hello");
         assertThat(noSubPath.exitCode()).isEqualTo(8);
         assertThat(noSubPath.all()).contains("実行領域 count-lines/r1 のサブパスが null です").doesNotContain("Hello, world!");
+    }
+
+    @Test
+    void helpPrintsUsageToStandardOutput(CapturedOutput output) {
+        // help：全体の使い方を標準出力に出して 0。開始のログは出さない
+        Result all = capture(output, "help");
+        assertThat(all.exitCode()).isZero();
+        assertThat(all.out()).contains("サブコマンド:").contains("count-lines").containsPattern("help +使い方を出す")
+                .doesNotContain("サブコマンドを開始します");
+        assertThat(all.err()).doesNotContain("使い方:");
+
+        // help <subcommand>：そのサブコマンドの使い方を標準出力に出して 0
+        Result one = capture(output, "help", "hello");
+        assertThat(one.exitCode()).isZero();
+        assertThat(one.out()).contains("使い方: java -jar <jar> [--spring.prop=value ...] hello [name=value ...]")
+                .contains("name=<文字列>").contains("（省略時: world）").doesNotContain("Hello, world!");
+    }
+
+    @Test
+    void helpRejectsUnknownOrTooManySubcommands(CapturedOutput output) {
+        Result unknown = capture(output, "help", "no-such");
+        assertThat(unknown.exitCode()).isEqualTo(8);
+        assertThat(unknown.err()).contains("不明なサブコマンドです: no-such").contains("サブコマンド:");
+
+        Result tooMany = capture(output, "help", "hello", "count-lines");
+        assertThat(tooMany.exitCode()).isEqualTo(8);
+        assertThat(tooMany.err()).contains("help に指定できるサブコマンドは 1 つです: hello count-lines");
+    }
+
+    @Test
+    void helpIsReservedForBuiltIn(CapturedOutput output) {
+        // Bean 名 Help のサブコマンドがあっても、組み込みの help が動き、一覧にも二重に出ない
+        Result result = capture(output, "help");
+        assertThat(result.exitCode()).isZero();
+        assertThat(result.out()).doesNotContain("利用者の help");
+        assertThat(result.out().lines().filter(line -> line.startsWith("  help "))).hasSize(1);
+
+        Result helpHelp = capture(output, "help", "help");
+        assertThat(helpHelp.exitCode()).isZero();
+        assertThat(helpHelp.out()).contains("サブコマンド:").doesNotContain("利用者の help");
+    }
+
+    @Test
+    void masksSensitiveArgumentsInLogs(CapturedOutput output) {
+        ProbeCommands.bound.clear();
+        Result result = capture(output, "secret", "user=u", "token=t0k3n");
+        assertThat(result.exitCode()).isZero();
+        assertThat(result.out()).contains("サブコマンドを開始します: secret {user=u, token=***}");
+        assertThat(result.all()).doesNotContain("t0k3n");
+        // サブコマンドは、指定した値を受け取る
+        assertThat(ProbeCommands.bound).containsExactly("t0k3n");
     }
 
     private static String[] concat(String[] head, String... tail) {

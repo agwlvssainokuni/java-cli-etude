@@ -76,6 +76,7 @@ class UsagePrinterTest {
                 "サブコマンド:",
                 "  alpha                最初",
                 "  beta                 ",
+                "  help                 使い方を出す（help <subcommand> で、サブコマンドの引数）",
                 ""));
     }
 
@@ -108,5 +109,12 @@ class UsagePrinterTest {
                 "使い方: java -jar <jar> [--spring.prop=value ...] bare [name=value ...]",
                 "引数: なし",
                 ""));
+    }
+
+    @Test
+    void masksSensitiveDefaultValue() {
+        ArgumentSpec spec = ArgumentSpec.builder().string("token", "abc", "トークン").sensitive().build();
+        printer.print("secret", command("", spec));
+        assertThat(printed()).contains(argumentLine("token=<文字列>", "（省略時: ***）トークン")).doesNotContain("abc");
     }
 }

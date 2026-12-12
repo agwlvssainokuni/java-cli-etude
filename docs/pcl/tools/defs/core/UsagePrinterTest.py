@@ -29,6 +29,7 @@ IN-3.3.1 列挙型（`DRY_RUN`）
 IN-3.3.2 10 進数（`1E+3`）
 IN-3.3.3 文字コード（`UTF_8`）
 IN-3.4 任意・省略時の値なし（`optional()`）
+IN-3.5 秘密の値（`sensitive()`）で、省略時の値あり
 IN-4 サブコマンドの並び
 IN-4.1 渡した対応の順（`LinkedHashMap` で、名前の順と同じ）
 OU-1 出力
@@ -40,11 +41,14 @@ OU-1.5 引数を定義した順に、`name=<型の名前>` を 24 文字の幅�
 OU-1.6 必須は（必須）、省略時の値のない任意は（任意）
 OU-1.7 省略時の値を、コマンドラインでの書き方で出す（`dry-run`・`1000`・`UTF-8`）
 OU-1.8 出力全体が期待どおり（ほかの行を出さない）
+OU-1.9 一覧の最後に、組み込みの `help` の行を出す
+OU-1.10 秘密の値の省略時の値は `***` にする（値を出さない）
 """)
 cols = cols_of("""
-C01: IN-1.1 IN-2.1 IN-2.2 IN-4.1 OU-1.1 OU-1.2 OU-1.8
+C01: IN-1.1 IN-2.1 IN-2.2 IN-4.1 OU-1.1 OU-1.2 OU-1.8 OU-1.9
 C02: IN-1.2 IN-2.1 IN-3.2 IN-3.3.1 IN-3.3.2 IN-3.3.3 IN-3.4 OU-1.1 OU-1.5 OU-1.6 OU-1.7 OU-1.8
 C03: IN-1.2 IN-2.2 IN-3.1 OU-1.1 OU-1.3 OU-1.4 OU-1.8
+C04: IN-1.2 IN-2.2 IN-3.5 OU-1.10
 """)
 head = """
 # マトリクス型 PCL：`UsagePrinterTest`（使い方の出力）
@@ -57,15 +61,16 @@ head = """
 tail = """
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
-- C01: `printsAllSubcommandsInGivenOrder` — `alpha`（説明あり）・`beta`（説明が空）を、渡した順に一覧で出す
+- C01: `printsAllSubcommandsInGivenOrder` — `alpha`（説明あり）・`beta`（説明が空）を、渡した順に一覧で出し、最後に組み込みの `help` の行を出す
 - C02: `printsArgumentsWithFormattedDefaults` — 必須・省略時の値あり（列挙型・10 進数・文字コード）・省略時の値なしの 5 つの引数を、定義した順に出す。省略時の値は `dry-run`・`1000`・`UTF-8` と書く
 - C03: `printsNoArgumentsAndOmitsEmptyDescription` — 説明が空で引数のないサブコマンド
+- C04: `masksSensitiveDefaultValue` — 秘密の値の省略時の値は `***` と出し、値（`abc`）を出さない
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 各テストは、出力全体を 1 回の `isEqualTo` で確かめているので、テストごとに 1 列にしています。行の内容は、期待する出力のどの行が何を確かめているかで分けました。
+- 各テストは、出力全体を 1 回の `isEqualTo`（C04 は該当する行の `contains`）で確かめているので、テストごとに 1 列にしています。行の内容は、期待する出力のどの行が何を確かめているかで分けました。
 - 引数の行の期待値は、`%-24s` で幅をそろえて組み立てています（全角文字も 1 文字と数える `String#format` の幅）。
 - このクラスでは ◯ が付かない行：ありません。
-- 使い方をどの場面で標準エラーに出すか（サブコマンドがない・不明・引数の誤り）と、`SubCommand` でない Bean を一覧に出さず、サブコマンドとして引かないこと（`SubCommandRegistry`）は、【他クラス】`CliLauncherTest` で確かめています。
+- 使い方をどの場面で標準エラーに出すか（サブコマンドがない・不明・引数の誤り）と、`SubCommand` でない Bean を一覧に出さず、サブコマンドとして引かないこと（`SubCommandRegistry`）は、【他クラス】`CliLauncherTest` で確かめています。組み込みの `help` が使い方を標準出力に出すことも、【他クラス】`CliLauncherTest` の `helpPrintsUsageToStandardOutput` で確かめています。
 """
 emit(sys.argv[2], head, rows, cols, tail, expect_unmarked=[])
