@@ -46,9 +46,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 /**
  * コマンドラインから終了コードまでを、{@link CliLauncher} で実際に Spring Boot を起動して確かめる。
@@ -63,6 +65,19 @@ class CliLauncherTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration
     static class TestApplication {
+    }
+
+    /** テスト用のサブコマンドを取り込んだアプリケーション（構成クラス 1 つで起動する形の確認に使う）。 */
+    @SpringBootConfiguration
+    @EnableAutoConfiguration
+    @Import(ProbeCommands.class)
+    static class ProbeApplication {
+    }
+
+    /** 仕組みのパッケージ（cherry.cli.core）までコンポーネントスキャンするアプリケーション。 */
+    @SpringBootApplication(scanBasePackages = "cherry.cli.core")
+    @Import(ProbeCommands.class)
+    static class ScanningApplication {
     }
 
     @TempDir
@@ -591,6 +606,36 @@ class CliLauncherTest {
         assertThat(result.exitCode()).isEqualTo(8);
         assertThat(result.err()).contains("times は 1 以上にしてください: 0");
         assertThat(result.out()).doesNotContain("Hello,").contains("サブコマンドを終了します: hello ERROR(8)");
+    }
+
+    /** ファイル領域の設定（一時ディレクトリを基底ディレクトリにする）を付けた引数。 */
+    private String[] withBaseDirectory(String... args) {
+        return concat(new String[] {"--cli.file-space.base-directory=" + baseDir}, args);
+    }
+
+    @Test
+    void runsWithSingleApplicationClass(CapturedOutput output) {
+        Result result = captureOf(output, () -> CliLauncher.run(ProbeApplication.class, withBaseDirectory("hello", "name=single")));
+        assertThat(result.exitCode()).isZero();
+        assertThat(result.out()).contains("Hello, single!");
+    }
+
+    @Test
+    void failsToStartWhenOnlyBaseDirectoryIsOmitted(CapturedOutput output) {
+        // ファイル領域の設定はあるが、基底ディレクトリだけを書き忘れた
+        Result result = captureWithoutFileSpace(output, "--cli.file-space.spaces.count-lines=functions/count-lines", "hello");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("ファイル領域が設定されていません").doesNotContain("Hello, world!");
+    }
+
+    @Test
+    void runsOnceEvenWhenCorePackagesAreScanned(CapturedOutput output) {
+        Result result = captureOf(output,
+                () -> CliLauncher.run(ScanningApplication.class, withBaseDirectory("hello", "name=scan")));
+        assertThat(result.exitCode()).isZero();
+        // 自動構成のクラスはコンポーネントスキャンから外れるので、Runner は 1 つだけで、サブコマンドは 1 回だけ動く
+        assertThat(result.out().lines().filter("Hello, scan!"::equals)).hasSize(1);
+        assertThat(result.out().lines().filter(line -> line.contains("サブコマンドを開始します: hello"))).hasSize(1);
     }
 
     private static String[] concat(String[] head, String... tail) {
