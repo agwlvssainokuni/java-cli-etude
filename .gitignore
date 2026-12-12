@@ -3,3 +3,6 @@ build/
 
 # 基底ディレクトリの既定値（事例の application.yml の cli.file-space.base-directory。作業ディレクトリに作る）
 clidata/
+
+# Python のバイトコードのキャッシュ（docs/pcl/tools の PCL の生成）
+__pycache__/
