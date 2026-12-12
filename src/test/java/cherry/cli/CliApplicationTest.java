@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,6 +53,9 @@ class CliApplicationTest {
     static class ProbeCommands {
 
         static final List<String> bound = new ArrayList<>();
+
+        /** {@code temp} が、実行中に一時領域のルートの中身を数える場所（null なら数えない）。 */
+        static @Nullable Path observedTempRoot;
 
         @Bean("Warn")
         SubCommand warn() {
@@ -90,11 +94,17 @@ class CliApplicationTest {
                 }
 
                 @Override
-                public ExitStatus execute(CommandContext context) {
+                public ExitStatus execute(CommandContext context) throws IOException {
                     FileSpaceManager manager = context.fileSpaceManager();
                     TempSpace temp = manager.createTempSpace();
                     manager.write(temp.path("work.txt"), "x".getBytes(StandardCharsets.UTF_8), false);
                     bound.add("written:" + manager.listFiles(temp.rootPath()).size());
+                    Path root = observedTempRoot;
+                    if (root != null) {
+                        try (Stream<Path> children = Files.list(root)) {
+                            bound.add("onDisk:" + children.count());
+                        }
+                    }
                     if (context.arguments().getBoolean("fail")) {
                         throw new IllegalStateException("一時領域に書いたあとの失敗");
                     }
@@ -226,6 +236,24 @@ class CliApplicationTest {
         try (Stream<Path> children = Files.list(baseDir.resolve("temp"))) {
             return children.toList();
         }
+    }
+
+    @Test
+    void usesTempSpaceSubPathFromConfiguration() throws IOException {
+        Path custom = baseDir.resolve("work/tmp");
+        ProbeCommands.bound.clear();
+        ProbeCommands.observedTempRoot = custom;
+        try {
+            assertThat(run("--cli.file-space.temp-space=work/tmp", "temp")).isZero();
+        } finally {
+            ProbeCommands.observedTempRoot = null;
+        }
+        // 実行中は、設定したサブパスの下に一時領域が 1 つあり、終了後は残らない
+        assertThat(ProbeCommands.bound).containsExactly("written:1", "onDisk:1");
+        try (Stream<Path> children = Files.list(custom)) {
+            assertThat(children).isEmpty();
+        }
+        assertThat(baseDir.resolve("temp")).doesNotExist();
     }
 
     @Test

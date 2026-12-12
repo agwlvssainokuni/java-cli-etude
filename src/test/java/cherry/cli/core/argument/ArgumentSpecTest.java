@@ -18,6 +18,7 @@ package cherry.cli.core.argument;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
@@ -32,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ArgumentSpecTest {
 
@@ -378,5 +381,45 @@ class ArgumentSpecTest {
         Arguments args = ArgumentSpec.builder().string("output", "出力").optional().build().parse(List.of());
         assertThatThrownBy(() -> args.getString("output"))
                 .isInstanceOf(IllegalStateException.class).hasMessage("引数に値がありません: output");
+    }
+
+    @Test
+    void reportsAllMissingRequiredInDefinitionOrder() {
+        ArgumentSpec required = ArgumentSpec.builder()
+                .string("a", "").integer("b", "").string("c", "").optional().string("d", "").build();
+        assertThatThrownBy(() -> required.parse(List.of("c=x")))
+                .isInstanceOf(ArgumentException.class).hasMessage("必須の引数がありません: a, b, d");
+        assertThatThrownBy(() -> required.parse(List.of("d=x", "a=y")))
+                .isInstanceOf(ArgumentException.class).hasMessage("必須の引数がありません: b");
+    }
+
+    @Test
+    void asMapListsSpecifiedInGivenOrderThenDefaults() throws ArgumentException {
+        Map<String, String> map = ArgumentSpec.builder()
+                .string("a", "A", "").string("b", "").string("c", "C", "").string("d", "").build()
+                .parse(List.of("d=4", "b=2")).asMap();
+        assertThat(map).containsExactly(entry("d", "4"), entry("b", "2"), entry("a", "A"), entry("c", "C"));
+        assertThatThrownBy(() -> map.put("x", "y")).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DRY_RUN", "Dry-Run", "dry_run", "DRY-RUN"})
+    void enumIgnoresCaseAndSeparator(String raw) throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().enumeration("mode", Mode.class, "").build();
+        assertThat(spec.parse(List.of("mode=" + raw)).getEnum("mode", Mode.class)).isEqualTo(Mode.DRY_RUN);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "A1", "a.b_c-1", "x-"})
+    void acceptsArgumentNames(String name) throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().string(name, "").build();
+        assertThat(spec.parse(List.of(name + "=v")).getString(name)).isEqualTo("v");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "1st", "-a", ".a", "_a", "a b", "a=b", "引数"})
+    void rejectsArgumentNames(String name) {
+        assertThatThrownBy(() -> ArgumentSpec.builder().string(name, ""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("引数名が規則に合いません: " + name);
     }
 }
