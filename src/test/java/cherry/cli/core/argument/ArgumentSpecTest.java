@@ -425,7 +425,7 @@ class ArgumentSpecTest {
 
     @Test
     void converterReturningNullIsProgrammingError() {
-        ArgumentType<String> broken = ArgumentType.of("壊れた型", raw -> null);
+        ArgumentType<String> broken = ArgumentType.of("壊れた型", _ -> null);
         ArgumentSpec spec = ArgumentSpec.builder().argument("v", broken, "値").build();
         // 利用者の誤り（ArgumentException）ではなく、プログラムの誤り（IllegalStateException）にする
         assertThatThrownBy(() -> spec.parse(List.of("v=x")))

@@ -175,6 +175,9 @@ public final class ArgumentType<T> {
      * @return 変換の関数の結果
      * @throws RuntimeException 変換できない場合（変換の関数が投げた例外）
      */
+    // 変換の関数は null を返してはならないが、@NullMarked でない利用側のコードからは実行時に null が返りうる。
+    // その null を検出するため、戻り値はわざと @Nullable にしている（IDE の「常に null 以外」の推論は誤検知）。
+    @SuppressWarnings("DataFlowIssue")
     @Nullable T apply(String raw) {
         return parser.apply(raw);
     }

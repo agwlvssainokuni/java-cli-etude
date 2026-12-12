@@ -250,7 +250,7 @@ class CliLauncherTest {
             return new SubCommand() {
                 @Override
                 public ArgumentSpec argumentSpec() {
-                    return ArgumentSpec.builder().argument("v", ArgumentType.of("壊れた型", raw -> null), "値").build();
+                    return ArgumentSpec.builder().argument("v", ArgumentType.of("壊れた型", _ -> null), "値").build();
                 }
 
                 @Override

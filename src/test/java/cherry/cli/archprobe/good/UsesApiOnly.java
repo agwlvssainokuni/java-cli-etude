@@ -19,7 +19,12 @@ package cherry.cli.archprobe.good;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.argument.ArgumentSpec;
 
-/** {@code CliArchRules} の確認用：サブコマンドを書くための型だけを使う。 */
+/**
+ * {@code CliArchRules} の確認用：サブコマンドを書くための型だけを使う。
+ *
+ * <p>ArchUnit がクラスファイルを読むためだけのクラスで、どこからも呼ばない（未使用の警告を抑止する）。
+ */
+@SuppressWarnings("unused")
 public final class UsesApiOnly {
 
     private UsesApiOnly() {
