@@ -16,7 +16,10 @@
 
 package cherry.cli.command;
 
+import cherry.cli.core.Argument;
 import cherry.cli.core.ArgumentSpec;
+import cherry.cli.core.ArgumentType;
+import cherry.cli.core.Arguments;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
@@ -26,9 +29,10 @@ import org.springframework.stereotype.Component;
 @Component("Hello")
 public class Hello implements SubCommand {
 
-    private static final ArgumentSpec SPEC = ArgumentSpec.builder()
-            .optional("name", "world", "挨拶する相手")
-            .build();
+    static final Argument<String> NAME = Argument.optional("name", ArgumentType.STRING, "world", "挨拶する相手");
+    static final Argument<Integer> TIMES = Argument.optional("times", ArgumentType.INTEGER, 1, "繰り返す回数（1 以上）");
+
+    private static final ArgumentSpec SPEC = ArgumentSpec.of(NAME, TIMES);
 
     @Override
     public String description() {
@@ -42,7 +46,15 @@ public class Hello implements SubCommand {
 
     @Override
     public ExitStatus execute(CommandContext context) {
-        System.out.println("Hello, " + context.arguments().get("name") + "!");
+        Arguments args = context.arguments();
+        int times = args.get(TIMES);
+        if (times < 1) {
+            System.err.println("times は 1 以上にしてください: " + times);
+            return ExitStatus.ERROR;
+        }
+        for (int i = 0; i < times; i++) {
+            System.out.println("Hello, " + args.get(NAME) + "!");
+        }
         return ExitStatus.NORMAL;
     }
 }

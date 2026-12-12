@@ -32,23 +32,31 @@ java -jar build/libs/java-cli-etude.jar \
 ## サブコマンドの作り方
 
 `SubCommand` を実装し、サブコマンド名を PascalCase にした名前で Bean にします（`count-lines` → `CountLines`）。
+引数は型付きの `Argument<T>` を定数で宣言し、`ArgumentSpec.builder()`（または `ArgumentSpec.of(...)`）でまとめます。値は同じ定数で型付きで取り出します。
 
 ```java
 @Component("CountLines")
 public class CountLines implements SubCommand {
 
+    static final Argument<String> FILE = Argument.required("file", ArgumentType.STRING, "入力ファイル");
+    static final Argument<String> OUTPUT = Argument.optional("output", ArgumentType.STRING, "出力ファイル");
+    static final Argument<Charset> ENCODING =
+            Argument.optional("encoding", ArgumentType.CHARSET, StandardCharsets.UTF_8, "文字コード");
+
     @Override
     public ArgumentSpec argumentSpec() {
         return ArgumentSpec.builder()
-                .required("file", "入力ファイル")
-                .optional("output", "出力ファイル")
-                .optional("encoding", "UTF-8", "文字コード")
+                .add(FILE)
+                .add(OUTPUT)
+                .add(ENCODING)
                 .build();
     }
 
     @Override
     public ExitStatus execute(CommandContext context) throws Exception {
-        String file = context.arguments().get("file");
+        String file = context.arguments().get(FILE);                  // 必須・省略時の値あり
+        Optional<String> output = context.arguments().find(OUTPUT);   // 省略時は値なし
+        Charset charset = context.arguments().get(ENCODING);
         FileSpaceManager manager = context.fileSpaceManager();
         ...
         return ExitStatus.NORMAL;
@@ -56,7 +64,8 @@ public class CountLines implements SubCommand {
 }
 ```
 
-- 引数は `ArgumentSpec` で検証してから渡します。`name=value` の形でないもの、未定義の名前、重複、必須の欠落は `8` になり、使い方を標準エラーに出します。
+- 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
+- 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。
 - ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は初回に開き、終了時に閉じます。
 - 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。`--cli.run-name=...` を指定すると、実行識別名（`ExecutionContext.RUN_NAME`）も束縛します。
 

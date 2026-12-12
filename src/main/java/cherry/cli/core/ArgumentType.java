@@ -1,0 +1,141 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package cherry.cli.core;
+
+import java.math.BigDecimal;
+import java.nio.charset.Charset;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 引数の値の型。コマンドラインの文字列を、型 {@code T} の値に変換する。
+ *
+ * <p>変換できない値（変換の関数が実行時例外を投げた場合）は、{@link ArgumentSpec#parse} が
+ * {@link ArgumentException} にする。独自の型は {@link #of(String, Function)} で作る。
+ *
+ * @param <T> 値の型
+ */
+public final class ArgumentType<T> {
+
+    /** 文字列（そのまま）。 */
+    public static final ArgumentType<String> STRING = of("文字列", s -> s);
+
+    /** 整数（{@link Integer#parseInt}）。 */
+    public static final ArgumentType<Integer> INTEGER = of("整数", Integer::valueOf);
+
+    /** 整数（{@link Long#parseLong}）。 */
+    public static final ArgumentType<Long> LONG = of("整数", Long::valueOf);
+
+    /** 10 進数（{@link BigDecimal#BigDecimal(String)}）。 */
+    public static final ArgumentType<BigDecimal> DECIMAL = of("10進数", BigDecimal::new);
+
+    /** 真偽値（{@code true} または {@code false}。大文字と小文字を区別しない）。 */
+    public static final ArgumentType<Boolean> BOOLEAN = of("true|false", ArgumentType::parseBoolean);
+
+    /** 日付（ISO 8601 の {@code yyyy-MM-dd}）。 */
+    public static final ArgumentType<LocalDate> DATE = of("yyyy-MM-dd", LocalDate::parse);
+
+    /** 日時（ISO 8601 の {@code yyyy-MM-ddTHH:mm:ss}）。 */
+    public static final ArgumentType<LocalDateTime> DATE_TIME = of("yyyy-MM-ddTHH:mm:ss", LocalDateTime::parse);
+
+    /** 文字コード（{@link Charset#forName}）。 */
+    public static final ArgumentType<Charset> CHARSET = of("文字コード", Charset::forName);
+
+    private final String displayName;
+    private final Function<String, ? extends T> parser;
+
+    private ArgumentType(String displayName, Function<String, ? extends T> parser) {
+        this.displayName = Objects.requireNonNull(displayName, "displayName");
+        this.parser = Objects.requireNonNull(parser, "parser");
+    }
+
+    /**
+     * 独自の型を作る。
+     *
+     * @param <T> 値の型
+     * @param displayName 使い方の表示とエラーのメッセージに出す型の名前
+     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない
+     * @return 型
+     */
+    public static <T> ArgumentType<T> of(String displayName, Function<String, ? extends T> parser) {
+        return new ArgumentType<>(displayName, parser);
+    }
+
+    /**
+     * 列挙型の型を作る。定数名と比べ、大文字と小文字およびハイフンとアンダースコアを区別しない
+     * （{@code dry-run} は {@code DRY_RUN} になる）。
+     *
+     * @param <E> 列挙型
+     * @param enumType 列挙型のクラス
+     * @return 型
+     */
+    public static <E extends Enum<E>> ArgumentType<E> enumOf(Class<E> enumType) {
+        E[] constants = enumType.getEnumConstants();
+        String choices = Arrays.stream(constants)
+                .map(e -> e.name().toLowerCase(Locale.ROOT).replace('_', '-'))
+                .collect(Collectors.joining("|"));
+        return of(choices, s -> {
+            String normalized = s.replace('-', '_');
+            for (E constant : constants) {
+                if (constant.name().equalsIgnoreCase(normalized)) {
+                    return constant;
+                }
+            }
+            throw new IllegalArgumentException("選択肢にない値です: " + s);
+        });
+    }
+
+    /**
+     * 型の名前を返す。
+     *
+     * @return 型の名前
+     */
+    public String displayName() {
+        return displayName;
+    }
+
+    /**
+     * 文字列を値に変換する。
+     *
+     * @param raw コマンドラインの文字列
+     * @return 値
+     * @throws RuntimeException 変換できない場合
+     */
+    public T parse(String raw) {
+        return Objects.requireNonNull(parser.apply(raw), "変換の結果が null です");
+    }
+
+    private static Boolean parseBoolean(String s) {
+        if (s.equalsIgnoreCase("true")) {
+            return Boolean.TRUE;
+        }
+        if (s.equalsIgnoreCase("false")) {
+            return Boolean.FALSE;
+        }
+        throw new IllegalArgumentException("true または false ではありません: " + s);
+    }
+
+    @Override
+    public String toString() {
+        return displayName;
+    }
+}

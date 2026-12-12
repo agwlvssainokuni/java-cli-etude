@@ -129,9 +129,17 @@ class CliApplicationTest {
     }
 
     @Test
+    void runsSubcommandWithTypedArguments(CapturedOutput output) {
+        assertThat(run("hello", "name=T", "times=2")).isZero();
+        assertThat(output.getOut()).containsSubsequence("Hello, T!", "Hello, T!");
+    }
+
+    @Test
     void returnsErrorOnInvalidArguments(CapturedOutput output) {
         assertThat(run("hello", "nme=x")).isEqualTo(8);
-        assertThat(output.getErr()).contains("未定義の引数です: nme").contains("name=...");
+        assertThat(output.getErr()).contains("未定義の引数です: nme").contains("name=<文字列>").contains("times=<整数>");
+        assertThat(run("hello", "times=two")).isEqualTo(8);
+        assertThat(output.getErr()).contains("引数 times の値を 整数 として解釈できません: two");
         assertThat(run("count-lines")).isEqualTo(8);
         assertThat(output.getErr()).contains("必須の引数がありません: file");
     }

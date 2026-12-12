@@ -173,16 +173,17 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         if (!command.description().isEmpty()) {
             out.println("  " + command.description());
         }
-        List<ArgumentDefinition> definitions = command.argumentSpec().definitions();
-        if (definitions.isEmpty()) {
+        List<Argument<?>> arguments = command.argumentSpec().arguments();
+        if (arguments.isEmpty()) {
             out.println("引数: なし");
             return;
         }
         out.println("引数:");
-        for (ArgumentDefinition definition : definitions) {
-            String note = definition.required() ? "必須"
-                    : definition.defaultValue() != null ? "省略時: " + definition.defaultValue() : "任意";
-            out.printf("  %-20s （%s）%s%n", definition.name() + "=...", note, definition.description());
+        for (Argument<?> argument : arguments) {
+            Object defaultValue = argument.defaultValue();
+            String note = argument.required() ? "必須" : defaultValue != null ? "省略時: " + defaultValue : "任意";
+            out.printf("  %-24s （%s）%s%n", argument.name() + "=<" + argument.type().displayName() + ">", note,
+                    argument.description());
         }
     }
 }

@@ -32,4 +32,14 @@ public class ArgumentException extends Exception {
     public ArgumentException(String message) {
         super(message);
     }
+
+    /**
+     * 原因つきの例外を作る。
+     *
+     * @param message 利用者に示すメッセージ
+     * @param cause 原因
+     */
+    public ArgumentException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

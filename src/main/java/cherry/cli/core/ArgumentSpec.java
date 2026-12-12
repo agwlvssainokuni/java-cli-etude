@@ -21,36 +21,29 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
- * サブコマンドが受け取る引数の仕様。
+ * サブコマンドが受け取る引数の仕様。{@link Argument} の並び。
  *
  * <p>コマンドラインでは、引数を {@code name=value} の形で指定する。値は最初の {@code =} より後ろのすべて
- * （空文字や {@code =} を含んでよい）。次の場合は {@link ArgumentException} にする。
+ * （空文字や {@code =} を含んでよい）で、{@link Argument#type()} で型付きの値に変換する。
+ * 次の場合は {@link ArgumentException} にする。
  * <ul>
  *   <li>{@code =} を含まない、または名前が空
  *   <li>仕様にない名前
  *   <li>同じ名前を 2 回以上指定した
+ *   <li>値を型に変換できない
  *   <li>必須の引数がない
  * </ul>
- *
- * <pre>{@code
- * ArgumentSpec.builder()
- *         .required("file", "入力ファイル")
- *         .optional("output", "結果の出力先")
- *         .optional("encoding", "UTF-8", "文字コード")
- *         .build();
- * }</pre>
  */
 public final class ArgumentSpec {
 
     private static final ArgumentSpec NONE = new ArgumentSpec(Map.of());
 
-    private final Map<String, ArgumentDefinition> definitions;
+    private final Map<String, Argument<?>> arguments;
 
-    private ArgumentSpec(Map<String, ArgumentDefinition> definitions) {
-        this.definitions = definitions;
+    private ArgumentSpec(Map<String, Argument<?>> arguments) {
+        this.arguments = arguments;
     }
 
     /**
@@ -63,7 +56,30 @@ public final class ArgumentSpec {
     }
 
     /**
+     * 引数の仕様を作る。{@code builder().add(...).build()} と同じ。
+     *
+     * @param arguments 引数の定義（使い方には、この順に出す）
+     * @return 引数の仕様
+     * @throws IllegalArgumentException 同じ名前の引数がある場合
+     */
+    public static ArgumentSpec of(Argument<?>... arguments) {
+        Builder builder = builder();
+        for (Argument<?> argument : arguments) {
+            builder.add(argument);
+        }
+        return builder.build();
+    }
+
+    /**
      * 仕様を組み立てるビルダーを返す。
+     *
+     * <pre>{@code
+     * ArgumentSpec.builder()
+     *         .add(FILE)
+     *         .add(OUTPUT)
+     *         .add(ENCODING)
+     *         .build();
+     * }</pre>
      *
      * @return ビルダー
      */
@@ -76,18 +92,18 @@ public final class ArgumentSpec {
      *
      * @return 引数の定義
      */
-    public List<ArgumentDefinition> definitions() {
-        return List.copyOf(definitions.values());
+    public List<Argument<?>> arguments() {
+        return List.copyOf(arguments.values());
     }
 
     /**
-     * 引数の定義を返す。
+     * 引数がこの仕様の定義か。
      *
-     * @param name 引数名
-     * @return 引数の定義。仕様にない名前なら空
+     * @param argument 引数の定義
+     * @return この仕様の定義なら {@code true}
      */
-    public Optional<ArgumentDefinition> definition(String name) {
-        return Optional.ofNullable(definitions.get(name));
+    public boolean contains(Argument<?> argument) {
+        return argument.equals(arguments.get(argument.name()));
     }
 
     /**
@@ -98,100 +114,83 @@ public final class ArgumentSpec {
      * @throws ArgumentException 引数が仕様に合わない場合
      */
     public Arguments parse(List<String> rawArguments) throws ArgumentException {
-        Map<String, String> values = new LinkedHashMap<>();
+        Map<String, String> raws = new LinkedHashMap<>();
+        Map<String, Object> values = new LinkedHashMap<>();
         for (String raw : rawArguments) {
             int eq = raw.indexOf('=');
             if (eq <= 0) {
                 throw new ArgumentException("引数は name=value の形で指定してください: " + raw);
             }
             String name = raw.substring(0, eq);
-            if (!definitions.containsKey(name)) {
+            Argument<?> argument = arguments.get(name);
+            if (argument == null) {
                 throw new ArgumentException("未定義の引数です: " + name);
             }
-            if (values.putIfAbsent(name, raw.substring(eq + 1)) != null) {
+            if (raws.containsKey(name)) {
                 throw new ArgumentException("引数が重複しています: " + name);
             }
+            String value = raw.substring(eq + 1);
+            raws.put(name, value);
+            values.put(name, convert(argument, value));
         }
         List<String> missing = new ArrayList<>();
-        for (ArgumentDefinition definition : definitions.values()) {
-            if (values.containsKey(definition.name())) {
+        for (Argument<?> argument : arguments.values()) {
+            if (values.containsKey(argument.name())) {
                 continue;
             }
-            if (definition.required()) {
-                missing.add(definition.name());
-            } else if (definition.defaultValue() != null) {
-                values.put(definition.name(), definition.defaultValue());
+            Object defaultValue = argument.defaultValue();
+            if (argument.required()) {
+                missing.add(argument.name());
+            } else if (defaultValue != null) {
+                raws.put(argument.name(), String.valueOf(defaultValue));
+                values.put(argument.name(), defaultValue);
             }
         }
         if (!missing.isEmpty()) {
             throw new ArgumentException("必須の引数がありません: " + String.join(", ", missing));
         }
-        return new Arguments(this, values);
+        return new Arguments(this, raws, values);
     }
 
-    /** {@link ArgumentSpec} のビルダー。 */
+    private static Object convert(Argument<?> argument, String value) throws ArgumentException {
+        try {
+            return argument.type().parse(value);
+        } catch (RuntimeException e) {
+            throw new ArgumentException("引数 " + argument.name() + " の値を " + argument.type().displayName()
+                    + " として解釈できません: " + value, e);
+        }
+    }
+
+    /** {@link ArgumentSpec} のビルダー。引数は加えた順に使い方に出す。 */
     public static final class Builder {
 
-        private final Map<String, ArgumentDefinition> definitions = new LinkedHashMap<>();
+        private final Map<String, Argument<?>> arguments = new LinkedHashMap<>();
 
         private Builder() {
         }
 
         /**
-         * 必須の引数を加える。
+         * 引数の定義を加える。
          *
-         * @param name 引数名
-         * @param description 説明
-         * @return このビルダー
-         */
-        public Builder required(String name, String description) {
-            return add(new ArgumentDefinition(name, true, null, description));
-        }
-
-        /**
-         * 任意の引数（省略時は値なし）を加える。
-         *
-         * @param name 引数名
-         * @param description 説明
-         * @return このビルダー
-         */
-        public Builder optional(String name, String description) {
-            return add(new ArgumentDefinition(name, false, null, description));
-        }
-
-        /**
-         * 任意の引数（省略時は {@code defaultValue}）を加える。
-         *
-         * @param name 引数名
-         * @param defaultValue 省略時の値
-         * @param description 説明
-         * @return このビルダー
-         */
-        public Builder optional(String name, String defaultValue, String description) {
-            return add(new ArgumentDefinition(name, false, defaultValue, description));
-        }
-
-        /**
-         * 定義を加える。
-         *
-         * @param definition 引数の定義
+         * @param argument 引数の定義
          * @return このビルダー
          * @throws IllegalArgumentException 同じ名前の引数が既にある場合
          */
-        public Builder add(ArgumentDefinition definition) {
-            if (definitions.putIfAbsent(definition.name(), definition) != null) {
-                throw new IllegalArgumentException("引数名が重複しています: " + definition.name());
+        public Builder add(Argument<?> argument) {
+            if (arguments.putIfAbsent(argument.name(), argument) != null) {
+                throw new IllegalArgumentException("引数名が重複しています: " + argument.name());
             }
             return this;
         }
 
         /**
-         * 仕様を作る。
+         * 仕様を作る。ビルダーはその後も使えるが、作った仕様には影響しない。
          *
          * @return 引数の仕様
          */
         public ArgumentSpec build() {
-            return new ArgumentSpec(Collections.unmodifiableMap(new LinkedHashMap<>(definitions)));
+            return arguments.isEmpty() ? NONE
+                    : new ArgumentSpec(Collections.unmodifiableMap(new LinkedHashMap<>(arguments)));
         }
     }
 }

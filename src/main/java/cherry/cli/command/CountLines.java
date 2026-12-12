@@ -16,7 +16,10 @@
 
 package cherry.cli.command;
 
+import cherry.cli.core.Argument;
 import cherry.cli.core.ArgumentSpec;
+import cherry.cli.core.ArgumentType;
+import cherry.cli.core.Arguments;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
@@ -26,6 +29,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -37,10 +41,17 @@ import org.springframework.stereotype.Component;
 @Component("CountLines")
 public class CountLines implements SubCommand {
 
+    static final Argument<String> FILE =
+            Argument.required("file", ArgumentType.STRING, "入力ファイル（機能ID 領域からの相対パス）");
+    static final Argument<String> OUTPUT =
+            Argument.optional("output", ArgumentType.STRING, "行数を書くファイル（機能ID 領域からの相対パス。既にあれば上書き）");
+    static final Argument<Charset> ENCODING =
+            Argument.optional("encoding", ArgumentType.CHARSET, StandardCharsets.UTF_8, "入力ファイルの文字コード");
+
     private static final ArgumentSpec SPEC = ArgumentSpec.builder()
-            .required("file", "入力ファイル（機能ID 領域からの相対パス）")
-            .optional("output", "行数を書くファイル（機能ID 領域からの相対パス。既にあれば上書き）")
-            .optional("encoding", "UTF-8", "入力ファイルの文字コード")
+            .add(FILE)
+            .add(OUTPUT)
+            .add(ENCODING)
             .build();
 
     @Override
@@ -55,18 +66,19 @@ public class CountLines implements SubCommand {
 
     @Override
     public ExitStatus execute(CommandContext context) throws IOException {
-        Charset charset = Charset.forName(context.arguments().get("encoding"));
+        Arguments args = context.arguments();
+        Charset charset = args.get(ENCODING);
         FileSpaceManager manager = context.fileSpaceManager();
         FunctionSpace own = manager.currentSpace();
 
         long count;
         try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(manager.newInputStream(own.path(context.arguments().get("file"))), charset))) {
+                new InputStreamReader(manager.newInputStream(own.path(args.get(FILE))), charset))) {
             count = reader.lines().count();
         }
         System.out.println(count);
 
-        Optional<String> output = context.arguments().find("output");
+        Optional<String> output = args.find(OUTPUT);
         if (output.isPresent()) {
             manager.write(own.path(output.get()), (count + "\n").getBytes(charset), true);
         }
