@@ -19,7 +19,8 @@
 
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
-| 通しの動き | [CliApplicationTest](CliApplicationTest.md) | 起動から終了コードまでの通しの動き | 31 | 47 / 29 |
+| 通しの動き | [CliApplicationTest](CliApplicationTest.md) | 起動から終了コードまでの通しの動き | 39 | 50 / 38 |
+| 設定 | [ApplicationYmlTest](ApplicationYmlTest.md) | `application.yml` の既定値 | 6 | 9 / 7 |
 | 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し | 104 | 65 / 33 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 17 | 27 / 6 |
 | 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 14 / 3 |

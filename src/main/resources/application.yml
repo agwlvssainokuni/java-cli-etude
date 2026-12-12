@@ -1,6 +1,6 @@
 spring:
   main:
-    banner-mode: off
+    banner-mode: "off"  # YAML では引用符がないと真偽値の false になる
     log-startup-info: false
     web-application-type: none
 

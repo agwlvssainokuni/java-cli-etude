@@ -25,6 +25,7 @@ import cherry.cli.core.SubCommand;
 import cherry.filespace.ExecutionContext;
 import cherry.filespace.FileSpaceManager;
 import cherry.filespace.SpacePath;
+import cherry.filespace.TempSpace;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,6 +33,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,6 +63,7 @@ class CliApplicationTest {
 
                 @Override
                 public ExitStatus execute(CommandContext context) {
+                    bound.add(context.name());
                     bound.add(ExecutionContext.FUNCTION_ID.get());
                     bound.add(ExecutionContext.RUN_NAME.isBound() ? ExecutionContext.RUN_NAME.get() : "-");
                     bound.add(context.runName().orElse("-"));
@@ -74,6 +77,29 @@ class CliApplicationTest {
             // argumentSpec() は既定（引数なし）のまま
             return _ -> {
                 throw new IllegalStateException("boom");
+            };
+        }
+
+        /** 一時領域にファイルを書き、書けたことを記録する。fail=true なら、そのあとで例外を投げる。 */
+        @Bean("Temp")
+        SubCommand temp() {
+            return new SubCommand() {
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.builder().bool("fail", false, "書いたあとで例外を投げる").build();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    FileSpaceManager manager = context.fileSpaceManager();
+                    TempSpace temp = manager.createTempSpace();
+                    manager.write(temp.path("work.txt"), "x".getBytes(StandardCharsets.UTF_8), false);
+                    bound.add("written:" + manager.listFiles(temp.rootPath()).size());
+                    if (context.arguments().getBoolean("fail")) {
+                        throw new IllegalStateException("一時領域に書いたあとの失敗");
+                    }
+                    return ExitStatus.NORMAL;
+                }
             };
         }
 
@@ -145,6 +171,50 @@ class CliApplicationTest {
     }
 
     @Test
+    void logsStartWithArgumentsAndEndWithStatus(CapturedOutput output) {
+        // 開始のログには、指定した引数と省略時の値を、終了のログには、終了状態と終了コードを出す
+        Result normal = capture(output, "hello", "name=CLI");
+        assertThat(normal.out()).contains("サブコマンドを開始します: hello {name=CLI, times=1}")
+                .contains("サブコマンドを終了します: hello NORMAL(0)");
+
+        Result warning = capture(output, "warn", "run-name=run-1");
+        assertThat(warning.out()).contains("サブコマンドを開始します: warn {run-name=run-1}")
+                .contains("サブコマンドを終了します: warn WARNING(4)");
+
+        Result error = capture(output, "fail-hard");
+        assertThat(error.out()).contains("サブコマンドを開始します: fail-hard {}")
+                .contains("サブコマンドが失敗しました: fail-hard")
+                .contains("サブコマンドを終了します: fail-hard ERROR(8)");
+
+        // 引数の誤りでは、サブコマンドを開始しない
+        Result invalid = capture(output, "hello", "nme=x");
+        assertThat(invalid.out()).doesNotContain("サブコマンドを開始します");
+    }
+
+    @Test
+    void closesFileSpaceManagerAfterSubcommand(CapturedOutput output) throws IOException {
+        ProbeCommands.bound.clear();
+        assertThat(run("temp")).isZero();
+        assertThat(ProbeCommands.bound).containsExactly("written:1");
+        assertThat(tempSpaces()).isEmpty();
+
+        // 例外で終わっても閉じる
+        ProbeCommands.bound.clear();
+        Result failed = capture(output, "temp", "fail=true");
+        assertThat(failed.exitCode()).isEqualTo(8);
+        assertThat(failed.all()).contains("一時領域に書いたあとの失敗");
+        assertThat(ProbeCommands.bound).containsExactly("written:1");
+        assertThat(tempSpaces()).isEmpty();
+    }
+
+    /** 一時領域のルート（既定のサブパス temp）の中にある、払い出された一時領域。 */
+    private List<Path> tempSpaces() throws IOException {
+        try (Stream<Path> children = Files.list(baseDir.resolve("temp"))) {
+            return children.toList();
+        }
+    }
+
+    @Test
     void separatesSpringParametersFromSubcommandArguments(CapturedOutput output) {
         assertThat(run("--logging.level.cherry.cli=warn", "hello", "--spring.main.lazy-initialization=true", "name=x"))
                 .isZero();
@@ -155,11 +225,11 @@ class CliApplicationTest {
     void returnsWarningAndBindsFunctionIdAndRunName() {
         ProbeCommands.bound.clear();
         assertThat(run("warn", "run-name=run-1")).isEqualTo(4);
-        assertThat(ProbeCommands.bound).containsExactly("warn", "run-1", "run-1");
+        assertThat(ProbeCommands.bound).containsExactly("warn", "warn", "run-1", "run-1");
 
         ProbeCommands.bound.clear();
         assertThat(run("warn")).isEqualTo(4);
-        assertThat(ProbeCommands.bound).containsExactly("warn", "-", "-");
+        assertThat(ProbeCommands.bound).containsExactly("warn", "warn", "-", "-");
     }
 
     @Test
@@ -251,7 +321,9 @@ class CliApplicationTest {
         Files.writeString(own.resolve("in.txt"), "a\nb\nc\n");
         Files.writeString(own.resolve("empty.txt"), "");
 
-        assertThat(run("count-lines", "file=in.txt", "output=out/result.txt")).isZero();
+        Result counted = capture(output, "count-lines", "file=in.txt", "output=out/result.txt");
+        assertThat(counted.exitCode()).isZero();
+        assertThat(counted.out().lines()).contains("3");
         assertThat(Files.readString(own.resolve("out/result.txt"), StandardCharsets.UTF_8)).isEqualTo("3\n");
 
         assertThat(run("count-lines", "file=empty.txt")).isEqualTo(4);
@@ -263,6 +335,23 @@ class CliApplicationTest {
         Result outside = capture(output, "count-lines", "file=../outside.txt");
         assertThat(outside.exitCode()).isEqualTo(8);
         assertThat(outside.all()).contains("InvalidSpacePathException");
+    }
+
+    @Test
+    void countsLinesWithEncoding(CapturedOutput output) throws IOException {
+        Path own = Files.createDirectories(baseDir.resolve("functions/count-lines"));
+        // U+0A0A は UTF-16BE で 0x0A 0x0A になる。UTF-16BE で読めば 1 行、UTF-8 で読めば改行が 3 つで 3 行
+        Files.writeString(own.resolve("utf16.txt"), "\u0A0A\n", StandardCharsets.UTF_16BE);
+
+        Result utf16 = capture(output, "count-lines", "file=utf16.txt", "encoding=UTF-16BE", "output=out.txt");
+        assertThat(utf16.exitCode()).isZero();
+        assertThat(utf16.out().lines()).contains("1");
+        // 出力のファイルも同じ文字コードで書く
+        assertThat(Files.readAllBytes(own.resolve("out.txt"))).isEqualTo("1\n".getBytes(StandardCharsets.UTF_16BE));
+
+        Result utf8 = capture(output, "count-lines", "file=utf16.txt");
+        assertThat(utf8.exitCode()).isZero();
+        assertThat(utf8.out().lines()).contains("3");
     }
 
     @Test
