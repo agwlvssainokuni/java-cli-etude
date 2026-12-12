@@ -28,7 +28,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -71,10 +70,8 @@ public class CountLines implements SubCommand {
         }
         System.out.println(count);
 
-        Optional<String> output = args.findString("output");
-        if (output.isPresent()) {
-            manager.write(own.path(output.get()), (count + "\n").getBytes(charset), true);
-        }
+        args.findString("output")
+                .ifPresent(output -> manager.write(own.path(output), (count + "\n").getBytes(charset), true));
         return count == 0 ? ExitStatus.WARNING : ExitStatus.NORMAL;
     }
 }

@@ -69,7 +69,7 @@ class CliApplicationTest {
         @Bean("FailHard")
         SubCommand failHard() {
             // argumentSpec() は既定（引数なし）のまま
-            return context -> {
+            return _ -> {
                 throw new IllegalStateException("boom");
             };
         }

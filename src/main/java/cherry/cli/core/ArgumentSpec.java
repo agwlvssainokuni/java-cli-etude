@@ -304,7 +304,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 文字列の必須の引数を加える（{@link ArgumentType.STRING}）。
+         * 文字列の必須の引数を加える（{@link ArgumentType#STRING}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -315,7 +315,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 文字列の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.STRING}）。
+         * 文字列の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#STRING}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -327,7 +327,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 整数（int）の必須の引数を加える（{@link ArgumentType.INTEGER}）。
+         * 整数（int）の必須の引数を加える（{@link ArgumentType#INTEGER}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -338,7 +338,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 整数（int）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.INTEGER}）。
+         * 整数（int）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#INTEGER}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -350,7 +350,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 整数（long）の必須の引数を加える（{@link ArgumentType.LONG}）。
+         * 整数（long）の必須の引数を加える（{@link ArgumentType#LONG}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -361,7 +361,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 整数（long）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.LONG}）。
+         * 整数（long）の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#LONG}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -373,7 +373,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 10 進数の必須の引数を加える（{@link ArgumentType.DECIMAL}）。
+         * 10 進数の必須の引数を加える（{@link ArgumentType#DECIMAL}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -384,7 +384,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 10 進数の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DECIMAL}）。
+         * 10 進数の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#DECIMAL}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -396,7 +396,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 真偽値の必須の引数を加える（{@link ArgumentType.BOOLEAN}）。
+         * 真偽値の必須の引数を加える（{@link ArgumentType#BOOLEAN}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -407,7 +407,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 真偽値の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.BOOLEAN}）。
+         * 真偽値の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#BOOLEAN}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -419,7 +419,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 日付の必須の引数を加える（{@link ArgumentType.DATE}）。
+         * 日付の必須の引数を加える（{@link ArgumentType#DATE}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -430,7 +430,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 日付の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DATE}）。
+         * 日付の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#DATE}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -442,7 +442,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 日時の必須の引数を加える（{@link ArgumentType.DATE_TIME}）。
+         * 日時の必須の引数を加える（{@link ArgumentType#DATE_TIME}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -453,7 +453,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 日時の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.DATE_TIME}）。
+         * 日時の任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#DATE_TIME}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値
@@ -465,7 +465,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 文字コードの必須の引数を加える（{@link ArgumentType.CHARSET}）。
+         * 文字コードの必須の引数を加える（{@link ArgumentType#CHARSET}）。
          *
          * @param name 引数名
          * @param description 説明
@@ -476,7 +476,7 @@ public final class ArgumentSpec {
         }
 
         /**
-         * 文字コードの任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType.CHARSET}）。
+         * 文字コードの任意の引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#CHARSET}）。
          *
          * @param name 引数名
          * @param defaultValue 省略時の値

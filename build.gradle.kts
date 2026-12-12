@@ -48,7 +48,6 @@ dependencies {
     errorprone("com.google.errorprone:error_prone_core:2.53.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
 
-    testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(testFixtures("cherry.filespace:java-file-space-manager"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

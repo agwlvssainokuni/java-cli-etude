@@ -79,15 +79,6 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
     }
 
     /**
-     * 直近の実行の終了状態を返す。
-     *
-     * @return 終了状態
-     */
-    public ExitStatus exitStatus() {
-        return exitStatus;
-    }
-
-    /**
      * サブコマンドを実行する。
      *
      * @param nonOptionArgs Spring Boot の non-option 引数（サブコマンド名と、その引数）
@@ -100,7 +91,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             printUsage(err);
             return ExitStatus.ERROR;
         }
-        String name = nonOptionArgs.get(0);
+        String name = nonOptionArgs.getFirst();
         Optional<SubCommand> found = resolve(name);
         if (found.isEmpty()) {
             err.println("不明なサブコマンドです: " + name);
