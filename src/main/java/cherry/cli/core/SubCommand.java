@@ -44,9 +44,13 @@ public interface SubCommand {
     /**
      * このサブコマンドが受け取る引数の仕様を返す。
      *
+     * <p>既定では引数を取らない（{@link ArgumentSpec#none()}）。引数を受け取るサブコマンドは上書きする。
+     *
      * @return 引数の仕様
      */
-    ArgumentSpec argumentSpec();
+    default ArgumentSpec argumentSpec() {
+        return ArgumentSpec.none();
+    }
 
     /**
      * サブコマンドを実行する。

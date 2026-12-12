@@ -68,16 +68,9 @@ class CliApplicationTest {
 
         @Bean("FailHard")
         SubCommand failHard() {
-            return new SubCommand() {
-                @Override
-                public ArgumentSpec argumentSpec() {
-                    return ArgumentSpec.none();
-                }
-
-                @Override
-                public ExitStatus execute(CommandContext context) {
-                    throw new IllegalStateException("boom");
-                }
+            // argumentSpec() は既定（引数なし）のまま
+            return context -> {
+                throw new IllegalStateException("boom");
             };
         }
 
@@ -149,6 +142,12 @@ class CliApplicationTest {
     void returnsErrorOnException(CapturedOutput output) {
         assertThat(run("fail-hard")).isEqualTo(8);
         assertThat(output).contains("boom");
+    }
+
+    @Test
+    void rejectsArgumentsByDefault(CapturedOutput output) {
+        assertThat(run("fail-hard", "x=1")).isEqualTo(8);
+        assertThat(output.getErr()).contains("未定義の引数です: x").contains("引数: なし");
     }
 
     @Test
