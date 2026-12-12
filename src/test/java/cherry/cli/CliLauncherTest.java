@@ -18,15 +18,21 @@ package cherry.cli;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import cherry.cli.core.argument.ArgumentSpec;
+import cherry.cli.core.CliLauncher;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
+import cherry.cli.core.argument.ArgumentSpec;
+import cherry.cli.core.argument.Arguments;
 import cherry.filespace.ExecutionContext;
 import cherry.filespace.FileSpaceManager;
+import cherry.filespace.Space;
 import cherry.filespace.SpacePath;
 import cherry.filespace.TempSpace;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,13 +44,26 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 
-/** コマンドラインから終了コードまでを、実際に Spring Boot を起動して確かめる。 */
+/**
+ * コマンドラインから終了コードまでを、{@link CliLauncher} で実際に Spring Boot を起動して確かめる。
+ *
+ * <p>アプリケーションの代わりに、自動構成だけを有効にした {@link TestApplication} と、テスト用のサブコマンド
+ * （{@link ProbeCommands}）を使う。仕組みの Bean は、利用側と同じく自動構成で登録される。
+ */
 @ExtendWith(OutputCaptureExtension.class)
-class CliApplicationTest {
+class CliLauncherTest {
+
+    /** テスト用のアプリケーション。コンポーネントスキャンはせず、自動構成だけを有効にする。 */
+    @SpringBootConfiguration
+    @EnableAutoConfiguration
+    static class TestApplication {
+    }
 
     @TempDir
     Path baseDir;
@@ -56,6 +75,77 @@ class CliApplicationTest {
 
         /** {@code temp} が、実行中に一時領域のルートの中身を数える場所（null なら数えない）。 */
         static @Nullable Path observedTempRoot;
+
+        /** 挨拶を出す（事例の hello と同じ形）。times が 1 未満なら ERROR を返す。 */
+        @Bean("Hello")
+        SubCommand hello() {
+            return new SubCommand() {
+                @Override
+                public String description() {
+                    return "挨拶を出す";
+                }
+
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.builder()
+                            .string("name", "world", "挨拶する相手")
+                            .integer("times", 1, "繰り返す回数（1 以上）")
+                            .build();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    Arguments args = context.arguments();
+                    int times = args.getInteger("times");
+                    if (times < 1) {
+                        System.err.println("times は 1 以上にしてください: " + times);
+                        return ExitStatus.ERROR;
+                    }
+                    for (int i = 0; i < times; i++) {
+                        System.out.println("Hello, " + args.getString("name") + "!");
+                    }
+                    return ExitStatus.NORMAL;
+                }
+            };
+        }
+
+        /** ファイルの行数を数える（事例の count-lines と同じ形）。0 行なら WARNING を返す。 */
+        @Bean("CountLines")
+        SubCommand countLines() {
+            return new SubCommand() {
+                @Override
+                public String description() {
+                    return "ファイルの行数を数える";
+                }
+
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.builder()
+                            .string("file", "入力ファイル（領域からの相対パス）")
+                            .string("output", "行数を書くファイル（領域からの相対パス）").optional()
+                            .charset("encoding", StandardCharsets.UTF_8, "文字コード")
+                            .runName("実行識別名").optional()
+                            .build();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) throws IOException {
+                    Arguments args = context.arguments();
+                    Charset charset = args.getCharset("encoding");
+                    FileSpaceManager manager = context.fileSpaceManager();
+                    Space own = context.runName().isPresent() ? manager.currentRunSpace() : manager.currentSpace();
+                    long count;
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(manager.newInputStream(own.path(args.getString("file"))), charset))) {
+                        count = reader.lines().count();
+                    }
+                    System.out.println(count);
+                    args.findString("output")
+                            .ifPresent(output -> manager.write(own.path(output), (count + "\n").getBytes(charset), true));
+                    return count == 0 ? ExitStatus.WARNING : ExitStatus.NORMAL;
+                }
+            };
+        }
 
         @Bean("Warn")
         SubCommand warn() {
@@ -153,9 +243,9 @@ class CliApplicationTest {
         }, args));
     }
 
-    /** ファイル領域の設定を付けずに実行する（application.yml の既定値 clidata が使われる）。 */
+    /** ファイル領域の設定を付けずに実行する（仕組みには基底ディレクトリの既定値がない）。 */
     private static int runWithoutFileSpace(String... args) {
-        return CliApplication.run(new Class<?>[] {CliApplication.class, ProbeCommands.class}, args);
+        return CliLauncher.run(new Class<?>[] {TestApplication.class, ProbeCommands.class}, args);
     }
 
     /**
@@ -404,6 +494,13 @@ class CliApplicationTest {
             assertThat(result.all()).as("[%s]", blank).contains("ファイル領域が設定されていません")
                     .doesNotContain("Hello, world!");
         }
+    }
+
+    @Test
+    void failsToStartWithoutFileSpaceConfiguration(CapturedOutput output) {
+        Result result = captureWithoutFileSpace(output, "hello");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("ファイル領域が設定されていません").doesNotContain("Hello, world!");
     }
 
     @Test

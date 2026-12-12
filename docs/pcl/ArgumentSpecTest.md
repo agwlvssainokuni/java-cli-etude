@@ -267,4 +267,4 @@
   - C27・C28・C47・C49・C51・C53：例外の型だけを確かめ、メッセージを確かめていません。
   - C22・C32・C62：重複のメッセージは「重複」を含むことだけを確かめ、引数名を確かめていません。
 - このクラスでは ◯ が付かない行：ありません。
-- 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliApplicationTest` の `returnsErrorOnInvalidArguments`・`rejectsRunNameNotAcceptedOrInvalid` で確かめています。実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは、【他クラス】`CliApplicationTest` の `returnsWarningAndBindsFunctionIdAndRunName` で確かめています。
+- 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliLauncherTest` の `returnsErrorOnInvalidArguments`・`rejectsRunNameNotAcceptedOrInvalid` で確かめています。実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは、【他クラス】`CliLauncherTest` の `returnsWarningAndBindsFunctionIdAndRunName` で確かめています。

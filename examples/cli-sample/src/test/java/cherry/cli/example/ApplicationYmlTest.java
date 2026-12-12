@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli;
+package cherry.cli.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +28,7 @@ import org.springframework.core.io.ClassPathResource;
 /**
  * 本体の {@code application.yml} の既定値を確かめる。
  *
- * <p>値が実際に効いていること（開始・終了のログが出ること）は {@link CliApplicationTest} で確かめる。
+ * <p>値が実際に効いていること（開始・終了のログが出ること）は {@link SampleApplicationTest} で確かめる。
  */
 class ApplicationYmlTest {
 

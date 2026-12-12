@@ -14,59 +14,57 @@
  * limitations under the License.
  */
 
-package cherry.cli;
+package cherry.cli.core;
 
-import cherry.cli.core.ExitStatus;
-import cherry.cli.core.runner.SubCommandRunner;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
- * CLI の起動クラス。
+ * CLI のアプリケーションを起動し、終了コードを返す。アプリケーションの {@code main} から呼ぶ。
+ *
+ * <pre>{@code
+ * @SpringBootApplication
+ * public class MyApplication {
+ *     public static void main(String[] args) {
+ *         System.exit(CliLauncher.run(MyApplication.class, args));
+ *     }
+ * }
+ * }</pre>
  *
  * <p>コマンドラインは次の形で指定する。
  * <pre>
- * java -jar java-cli-etude.jar [--spring.prop=value ...] &lt;subcommand&gt; [name=value ...]
+ * java -jar &lt;jar&gt; [--spring.prop=value ...] &lt;subcommand&gt; [name=value ...]
  * </pre>
  * {@code --} で始まる引数は Spring Boot のパラメータ（{@code Environment} のプロパティ）として扱い、
  * それ以外の引数（Spring Boot の non-option 引数）を、先頭がサブコマンド名、残りがサブコマンドの引数として扱う。
  *
- * <p>サブコマンドの実行は {@link SubCommandRunner} が行い、終了コード（{@link ExitStatus}）は
- * {@link SpringApplication#exit} を通して JVM の終了コードにする。コンテキストの起動自体に失敗した場合
- * （設定の誤りなど）は {@link ExitStatus#ERROR} で終了する。
+ * <p>サブコマンドの実行は仕組み（自動構成が登録する Runner）が行い、終了コード（{@link ExitStatus}）は
+ * {@link SpringApplication#exit} を通して返す。コンテキストの起動自体に失敗した場合（設定の誤りなど）は
+ * {@link ExitStatus#ERROR} の終了コードを返す。
  */
-@SpringBootApplication
-@ConfigurationPropertiesScan
-public class CliApplication {
+public final class CliLauncher {
 
-    /**
-     * CLI を実行し、終了コードで JVM を終了する。
-     *
-     * @param args コマンドライン引数
-     */
-    public static void main(String[] args) {
-        System.exit(run(args));
+    private CliLauncher() {
     }
 
     /**
      * CLI を実行し、終了コードを返す（JVM は終了しない）。
      *
+     * @param source アプリケーションの構成クラス（{@code @SpringBootApplication} を付けたクラス）
      * @param args コマンドライン引数
      * @return 終了コード
      */
-    static int run(String... args) {
-        return run(new Class<?>[] {CliApplication.class}, args);
+    public static int run(Class<?> source, String... args) {
+        return run(new Class<?>[] {source}, args);
     }
 
     /**
-     * 指定した構成で CLI を実行し、終了コードを返す（JVM は終了しない）。テストで構成を足すために使う。
+     * 構成クラスを複数指定して CLI を実行し、終了コードを返す（JVM は終了しない）。
      *
-     * @param sources Spring の構成クラス
+     * @param sources アプリケーションの構成クラス
      * @param args コマンドライン引数
      * @return 終了コード
      */
-    static int run(Class<?>[] sources, String... args) {
+    public static int run(Class<?>[] sources, String... args) {
         try {
             return SpringApplication.exit(SpringApplication.run(sources, args));
         } catch (RuntimeException e) {

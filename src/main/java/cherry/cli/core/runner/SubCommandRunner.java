@@ -31,7 +31,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;
-import org.springframework.stereotype.Component;
 
 /**
  * コマンドラインで指定されたサブコマンドを実行し、終了コードを保持する。
@@ -48,8 +47,9 @@ import org.springframework.stereotype.Component;
  * </ol>
  * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方（{@link UsagePrinter}）を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
+ *
+ * <p>Bean は自動構成（{@link SubCommandRunnerConfiguration}）が登録する。
  */
-@Component
 public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private static final Logger log = LoggerFactory.getLogger(SubCommandRunner.class);

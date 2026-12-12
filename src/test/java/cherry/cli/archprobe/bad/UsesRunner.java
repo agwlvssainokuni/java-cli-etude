@@ -14,12 +14,17 @@
  * limitations under the License.
  */
 
-/**
- * Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の起動クラス。
- *
- * <p>このパッケージの型は、注釈がない限り {@code null} を取らない（{@link org.jspecify.annotations.NullMarked}）。
- */
-@NullMarked
-package cherry.cli;
+package cherry.cli.archprobe.bad;
 
-import org.jspecify.annotations.NullMarked;
+import cherry.cli.core.runner.SubCommandNames;
+
+/** {@code CliArchRules} の確認用：実行の仕組みを使う（違反）。 */
+public final class UsesRunner {
+
+    private UsesRunner() {
+    }
+
+    static boolean resolvable(String name) {
+        return SubCommandNames.toBeanName(name).isPresent();
+    }
+}

@@ -70,4 +70,4 @@
   - [サブコマンド名]：kebab-case でない形を 8 種類確かめています。英小文字・数字・ハイフン以外の文字（`.`・空白・全角文字など）を含む名前は、列がありません（正規表現の文字クラスで拒否されるので、アンダースコアの列で代表させています）。
   - [Bean 名]：PascalCase でない形を 4 種類確かめています。数字で始まる Bean 名（`1St` など）の列はありません。
 - このクラスでは ◯ が付かない行：ありません。
-- サブコマンドの解決（Bean 名で `SubCommand` の Bean を取る、`SubCommand` でない Bean を除く、使い方の一覧に出す）は、【他クラス】`CliApplicationTest` の `returnsErrorWithUsage` で確かめています。
+- サブコマンドの解決（Bean 名で `SubCommand` の Bean を取る、`SubCommand` でない Bean を除く、使い方の一覧に出す）は、【他クラス】`CliLauncherTest` の `returnsErrorWithUsage` で確かめています。

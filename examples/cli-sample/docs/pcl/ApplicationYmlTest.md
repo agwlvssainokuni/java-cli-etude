@@ -1,9 +1,9 @@
 # マトリクス型 PCL：`ApplicationYmlTest`（`application.yml` の既定値）
 
-対象：`src/test/java/cherry/cli/ApplicationYmlTest.java`
-仕様：`src/main/resources/application.yml`、`README.md` の「設定（`cli.*`）」
+対象：`examples/cli-sample/src/test/java/cherry/cli/example/ApplicationYmlTest.java`
+仕様：`examples/cli-sample/src/main/resources/application.yml`、事例の `README.md`
 
-本体の `application.yml` を読み、CLI として動くための既定値が書かれていることを確かめます。設定ファイルを編集し損なったとき（キーの字下げのずれ、値の消失、YAML の型の読み違い）に気づくためのテストです。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。
+事例の `application.yml` を読み、CLI として動くための既定値が書かれていることを確かめます。設定ファイルを編集し損なったとき（キーの字下げのずれ、値の消失、YAML の型の読み違い）に気づくためのテストです。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。
 
 ## 1. マトリクス型PCL
 
@@ -38,6 +38,6 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - 1 つの `@Test` で確かめている独立した項目を、列に分けました。3 メソッドで 6 列です。
-- このクラスが確かめるのは、ファイルに書かれた値だけです。値が実際に効いていること（開始・終了のログが出ること）は、【他クラス】`CliApplicationTest` の `logsStartWithArgumentsAndEndWithStatus` で確かめています。
+- このクラスが確かめるのは、ファイルに書かれた値だけです。値が実際に効いていること（開始・終了のログが出ること）は、【他クラス】`SampleApplicationTest` の `helloGreetsWithDefaults` で確かめています。
 - C04：引用符のない `off` は、YAML 1.1 の真偽値として `false` に読まれます。Spring Boot は `false` を `OFF` に読み替えるので動きは同じですが、値の型を意図どおりにするため、文字列で書くことを確かめています。
 - このクラスでは ◯ が付かない行：ありません。

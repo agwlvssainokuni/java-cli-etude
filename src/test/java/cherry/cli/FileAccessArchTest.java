@@ -22,7 +22,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/** CLI の本体とサブコマンドは、ファイル API を直接使わず、基盤を通してファイルを扱う。 */
+/** CLI の仕組みは、ファイル API を直接使わず、基盤を通してファイルを扱う。 */
 @AnalyzeClasses(packages = "cherry.cli", importOptions = ImportOption.DoNotIncludeTests.class)
 class FileAccessArchTest {
 

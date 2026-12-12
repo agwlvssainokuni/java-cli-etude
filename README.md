@@ -1,6 +1,8 @@
 # java-cli-etude
 
-Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の仕組みです。
+Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の仕組みです。アプリケーションが依存するライブラリとして作っています。
+
+仕組みを使うアプリケーションの事例は [examples/cli-sample](examples/cli-sample/README.md) にあります（サブコマンド `hello`・`count-lines`）。
 
 ## ビルド
 
@@ -8,13 +10,16 @@ Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の�
 
 ```sh
 git submodule update --init
-./gradlew build          # build/libs/java-cli-etude.jar
+./gradlew build                          # 仕組み：build/libs/java-cli-etude-0.0.0.jar（と testFixtures の jar）
+(cd examples/cli-sample && ./gradlew build)   # 事例：examples/cli-sample/build/libs/cli-sample.jar
 ```
+
+事例は別の Gradle のビルドです。仕組みのビルドを複合ビルドで取り込み、仕組みはさらに基盤を取り込みます。
 
 ## 使い方
 
 ```sh
-java -jar build/libs/java-cli-etude.jar [--spring.prop=value ...] <subcommand> [name=value ...]
+java -jar <アプリケーションの jar> [--spring.prop=value ...] <subcommand> [name=value ...]
 ```
 
 - `--` で始まる引数は Spring Boot のパラメータ（`--aaa.bbb=ccc`）です。位置はどこでもかまいません。
@@ -22,17 +27,47 @@ java -jar build/libs/java-cli-etude.jar [--spring.prop=value ...] <subcommand> [
 - 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
 
 ```sh
-mkdir -p clidata   # 基底ディレクトリの既定値（作業ディレクトリの clidata）
-java -jar build/libs/java-cli-etude.jar hello name=world
-java -jar build/libs/java-cli-etude.jar \
+cd examples/cli-sample
+mkdir -p clidata   # 事例の基底ディレクトリの既定値（作業ディレクトリの clidata）
+java -jar build/libs/cli-sample.jar hello name=world
+java -jar build/libs/cli-sample.jar \
     --cli.file-space.base-directory=/var/app/data \
     --cli.file-space.spaces.count-lines=functions/count-lines \
     count-lines file=in.txt output=out/count.txt
 ```
 
+## アプリケーションの作り方
+
+仕組み（座標 `cherry.cli:java-cli-etude`）に依存し、`@SpringBootApplication` のクラスの `main` から `CliLauncher` を呼びます。
+仕組みの Bean（サブコマンドを実行する Runner とファイル領域）は、Spring Boot の自動構成が登録するので、アプリケーションがコンポーネントスキャンする必要はありません。
+
+```kotlin
+// build.gradle.kts
+dependencies {
+    implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    implementation("cherry.cli:java-cli-etude")
+    testImplementation(testFixtures("cherry.cli:java-cli-etude"))   // ArchUnit のルール（CliArchRules）
+}
+```
+
+```java
+@SpringBootApplication
+public class MyApplication {
+    public static void main(String[] args) {
+        System.exit(CliLauncher.run(MyApplication.class, args));
+    }
+}
+```
+
+- `CliLauncher.run` は終了コードを返します。コンテキストの起動に失敗したとき（設定の誤りなど）は `8` を返します。
+- ファイル領域の設定（`cli.file-space.*`）は必須です。仕組みには既定値がないので、アプリケーションの `application.yml` などで指定します。
+- CLI として静かに動かすための設定（バナーを出さない、Web として起動しない、ログのレベル）は、アプリケーションの `application.yml` に書きます（事例を参照）。
+- testFixtures の `CliArchRules.NO_INTERNAL_ACCESS` は、アプリケーションのクラスが仕組みの内部（`core.runner`・`core.config`）に依存しないことを検査する ArchUnit のルールです。
+
 ## サブコマンドの作り方
 
-`SubCommand` を実装し、サブコマンド名を PascalCase にした名前で Bean にします（`count-lines` → `CountLines`）。
+`SubCommand` を実装し、サブコマンド名を PascalCase にした名前で Bean にします（`count-lines` → `CountLines`）。アプリケーションのコンポーネントスキャンの範囲に置きます。
+次の例は、事例の `count-lines`（`examples/cli-sample`）です。
 引数は `ArgumentSpec.builder()` の型名のメソッドで定義し、型名のゲッターで名前を指定して取り出します。
 型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
 
@@ -115,7 +150,7 @@ Space space = runName.isPresent() ? manager.currentRunSpace() : manager.currentS
 - 空文字と `/` を含む値は引数の誤り（`8`）です。`run-name` は予約した名前で、`runName(...)` 以外では定義できません。
 
 ```sh
-java -jar build/libs/java-cli-etude.jar \
+java -jar build/libs/cli-sample.jar \
     --cli.file-space.base-directory=/var/app/data \
     --cli.file-space.spaces.count-lines=functions/count-lines \
     --cli.file-space.run-spaces[0].function-id=count-lines \
@@ -128,19 +163,19 @@ java -jar build/libs/java-cli-etude.jar \
 
 | パッケージ | 内容 |
 |---|---|
-| `cherry.cli.core` | サブコマンドを書くための型（`SubCommand`・`CommandContext`・`ExitStatus`） |
+| `cherry.cli.core` | サブコマンドを書くための型（`SubCommand`・`CommandContext`・`ExitStatus`）と、起動（`CliLauncher`） |
 | `cherry.cli.core.argument` | 引数（`ArgumentSpec`・`Argument`・`ArgumentType`・`Arguments` など） |
-| `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・台帳・使い方の出力・名前の変換）。サブコマンドからは使わない |
-| `cherry.cli.core.config` | 設定（`CliProperties`）とファイル領域の組み立て |
-| `cherry.cli.command` | サブコマンド |
+| `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・台帳・使い方の出力・名前の変換・自動構成）。サブコマンドからは使わない |
+| `cherry.cli.core.config` | 設定（`CliProperties`）とファイル領域の組み立て（自動構成）。サブコマンドからは使わない |
+| `cherry.cli.core.archunit` | 利用側に配る ArchUnit のルール（testFixtures） |
 
-サブコマンドを書くための型（`core`・`core.argument`）とサブコマンドは、`core.runner`・`core.config` に依存しません。パッケージの間に循環も作りません。これは `PackageDependencyArchTest` で検査します。
+サブコマンドを書くための型（`core`・`core.argument`）は、`core.runner`・`core.config` に依存しません。パッケージの間に循環も作りません。これは `PackageDependencyArchTest` で検査します。
 
 ## 設定（`cli.*`）
 
 | プロパティ | 内容 |
 |---|---|
-| `cli.file-space.base-directory` | 基底ディレクトリ `app`（既定は作業ディレクトリの `clidata`。空なら起動に失敗し `8`）。あらかじめ作っておく（なければ起動に失敗し `8`） |
+| `cli.file-space.base-directory` | 基底ディレクトリ `app`（必須。指定がない・空なら起動に失敗し `8`。事例の既定は作業ディレクトリの `clidata`）。あらかじめ作っておく（なければ起動に失敗し `8`） |
 | `cli.file-space.temp-space` | 一時領域のサブパス（既定 `temp`） |
 | `cli.file-space.spaces.<機能ID>` | 機能ID 領域のサブパス。機能ID はサブコマンド名 |
 | `cli.file-space.shared-spaces.<ID>.*` | 共用領域（`sub-path`、`function-ids`） |

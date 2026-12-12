@@ -25,8 +25,11 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * パッケージの依存の向き。サブコマンドを書くための型（{@code core}・{@code core.argument}）とサブコマンドは、
+ * パッケージの依存の向き。サブコマンドを書くための型（{@code core}・{@code core.argument}）は、
  * 実行の仕組み（{@code core.runner}）と設定（{@code core.config}）に依存しない。パッケージの間に循環を作らない。
+ *
+ * <p>アプリケーション（サブコマンド）が実行の仕組みと設定に依存しないことは、利用側に配るルール
+ * （testFixtures の {@code CliArchRules#NO_INTERNAL_ACCESS}）で、アプリケーションのテストが検査する。
  */
 @AnalyzeClasses(packages = "cherry.cli", importOptions = ImportOption.DoNotIncludeTests.class)
 class PackageDependencyArchTest {
@@ -40,15 +43,9 @@ class PackageDependencyArchTest {
             .should().dependOnClassesThat().resideInAnyPackage(RUNNER, CONFIG);
 
     @ArchTest
-    static final ArchRule commandsDoNotDependOnRunnerOrConfig = noClasses()
-            .that().resideInAPackage("cherry.cli.command..")
-            .should().dependOnClassesThat().resideInAnyPackage(RUNNER, CONFIG);
-
-    @ArchTest
     static final ArchRule configDoesNotDependOnOtherCliPackages = noClasses()
             .that().resideInAPackage(CONFIG)
-            .should().dependOnClassesThat().resideInAnyPackage("cherry.cli.core", "cherry.cli.core.argument..", RUNNER,
-                    "cherry.cli.command..");
+            .should().dependOnClassesThat().resideInAnyPackage("cherry.cli.core", "cherry.cli.core.argument..", RUNNER);
 
     @ArchTest
     static final ArchRule noCycles = slices().matching("cherry.cli.(**)").should().beFreeOfCycles();

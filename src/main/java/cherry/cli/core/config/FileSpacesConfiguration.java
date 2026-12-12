@@ -33,16 +33,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /**
  * ファイル領域の設定（{@code cli.file-space.*}）から、基盤の {@link FileSpaces} の Bean を作る。
  *
  * <p>ファイル領域の設定は必須で、{@code cli.file-space.base-directory} がなければ起動に失敗する。
  * 設定の誤りも起動時に例外になり、CLI は {@link cherry.cli.core.ExitStatus#ERROR} で終わる。
+ *
+ * <p>自動構成として登録する（{@code META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports}）。
+ * 設定（{@link CliProperties}）もここで有効にする。
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
+@EnableConfigurationProperties(CliProperties.class)
 public class FileSpacesConfiguration {
 
     /**

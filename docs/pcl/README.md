@@ -15,17 +15,19 @@
 
 ## 一覧
 
-`src/test/java/cherry/cli/`
+CLI の仕組み（このリポジトリのルートのビルド）のテストです。`src/test/java/cherry/cli/`
 
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
-| 通しの動き | [CliApplicationTest](CliApplicationTest.md) | 起動から終了コードまでの通しの動き | 46 | 54 / 40 |
-| 設定 | [ApplicationYmlTest](ApplicationYmlTest.md) | `application.yml` の既定値 | 6 | 9 / 7 |
+| 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 47 | 55 / 40 |
 | 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 128 | 68 / 40 |
 | 使い方 | [UsagePrinterTest](UsagePrinterTest.md) | 使い方の出力 | 3 | 16 / 9 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 17 | 27 / 6 |
-| 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 14 / 3 |
-| 静的検査 | [PackageDependencyArchTest](PackageDependencyArchTest.md) | パッケージの依存の向き | 4 | 14 / 3 |
+| 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 11 / 3 |
+| 静的検査 | [PackageDependencyArchTest](PackageDependencyArchTest.md) | パッケージの依存の向き | 3 | 12 / 3 |
+| 利用側に配るルール | [CliArchRulesTest](CliArchRulesTest.md) | 仕組みの内部（実行の仕組み・設定）への依存の禁止 | 4 | 6 / 5 |
+
+事例（`examples/cli-sample`）のテストの PCL は、[事例の PCL の一覧](../../examples/cli-sample/docs/pcl/README.md)にあります。
 
 ## 保守
 

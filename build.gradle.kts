@@ -18,9 +18,12 @@ import net.ltgt.gradle.errorprone.errorprone
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 import java.util.concurrent.Callable
 
+// CLI の仕組みは、アプリケーションが依存するライブラリ（実行可能 JAR は作らない）。
+// Spring Boot のプラグインは、BOM の座標（SpringBootPlugin.BOM_COORDINATES）を使うためだけに読み込む。
 plugins {
-    java
-    id("org.springframework.boot") version "4.2.0"
+    `java-library`
+    `java-test-fixtures`
+    id("org.springframework.boot") version "4.2.0" apply false
     id("net.ltgt.errorprone") version "5.2.0"
     id("com.diffplug.spotless") version "8.12.0"
     jacoco
@@ -39,12 +42,16 @@ repositories {
     mavenCentral()
 }
 
-// 依存の版は Spring Boot の BOM（Gradle の platform）でそろえる。
-// Web は使わないので spring-boot-starter だけを入れる（実行可能 JAR は bootJar で作る）。
+// 依存の版は Spring Boot の BOM（Gradle の platform）でそろえ、利用側にも同じ BOM を渡す。
+// Spring Boot と基盤の型を公開の API（CliLauncher・CommandContext など）で使うので、api で利用側にも渡す。
+// Web は使わないので spring-boot-starter だけを入れる。
 dependencies {
-    implementation(platform(SpringBootPlugin.BOM_COORDINATES))
-    implementation("org.springframework.boot:spring-boot-starter")
-    implementation("cherry.filespace:java-file-space-manager")
+    api(platform(SpringBootPlugin.BOM_COORDINATES))
+    api("org.springframework.boot:spring-boot-starter")
+    api("cherry.filespace:java-file-space-manager")
+
+    // ArchUnit は testFixtures（利用側に配るルール）でのみ使い、本体の実行時の依存には入れない。
+    testFixturesApi("com.tngtech.archunit:archunit-junit5:1.5.1")
 
     errorprone("com.google.errorprone:error_prone_core:2.53.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
@@ -85,16 +92,6 @@ tasks.jacocoTestReport {
         xml.required = true
         csv.required = false
     }
-}
-
-// 実行可能 JAR の名前を固定する（java -jar build/libs/java-cli-etude.jar で起動する）。
-tasks.bootJar {
-    archiveFileName = "${project.name}.jar"
-}
-
-// 実行可能 JAR だけを作る（plain の JAR は作らない）。
-tasks.jar {
-    enabled = false
 }
 
 // -Xlint:all -Werror により、Error Prone の警告もビルドの失敗になる。
@@ -144,7 +141,9 @@ tasks.named<JavaCompile>("compileJava") {
     options.errorprone.errorproneArgs.addAll(nullAwayArgs)
 }
 
-// test では、NullAway だけを無効にする（Error Prone のほかのチェックは残す）。
-tasks.named<JavaCompile>("compileTestJava") {
-    options.errorprone.errorproneArgs.add("-Xep:NullAway:OFF")
+// testFixtures と test では、NullAway だけを無効にする（Error Prone のほかのチェックは残す）。基盤と同じ扱い。
+listOf("compileTestFixturesJava", "compileTestJava").forEach { name ->
+    tasks.named<JavaCompile>(name) {
+        options.errorprone.errorproneArgs.add("-Xep:NullAway:OFF")
+    }
 }

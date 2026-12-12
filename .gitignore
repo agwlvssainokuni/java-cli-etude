@@ -1,5 +1,5 @@
 .gradle/
 build/
 
-# 基底ディレクトリの既定値（application.yml の cli.file-space.base-directory）
-/clidata/
+# 基底ディレクトリの既定値（事例の application.yml の cli.file-space.base-directory。作業ディレクトリに作る）
+clidata/

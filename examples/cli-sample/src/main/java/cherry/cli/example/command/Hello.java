@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package cherry.cli.command;
+package cherry.cli.example.command;
 
 import cherry.cli.core.argument.ArgumentSpec;
 import cherry.cli.core.argument.Arguments;

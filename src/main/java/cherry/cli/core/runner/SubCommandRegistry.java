@@ -21,12 +21,10 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import org.springframework.beans.factory.ListableBeanFactory;
-import org.springframework.stereotype.Component;
 
 /**
  * サブコマンドの Bean の台帳。サブコマンド名と Bean 名の対応（{@link SubCommandNames}）に従って、Bean を引く。
  */
-@Component
 final class SubCommandRegistry {
 
     private final ListableBeanFactory beanFactory;

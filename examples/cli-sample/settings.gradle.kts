@@ -14,12 +14,9 @@
  * limitations under the License.
  */
 
-/**
- * サブコマンドの例。
- *
- * <p>このパッケージの型は、注釈がない限り {@code null} を取らない（{@link org.jspecify.annotations.NullMarked}）。
- */
-@NullMarked
-package cherry.cli.command;
+rootProject.name = "cli-sample"
 
-import org.jspecify.annotations.NullMarked;
+// CLI の仕組み（このリポジトリのルートのビルド）を複合ビルドで取り込む。
+// 依存は座標 cherry.cli:java-cli-etude で書き、Gradle がこのビルドの成果物に置き換える。
+// ルートのビルドが取り込む基盤（vendor/java-file-space-manager）も、入れ子の複合ビルドとして一緒に取り込まれる。
+includeBuild("../..")
