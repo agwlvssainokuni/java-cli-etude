@@ -6,3 +6,6 @@ clidata/
 
 # Python のバイトコードのキャッシュ（docs/pcl/tools の PCL の生成）
 __pycache__/
+
+# IntelliJ IDEA のプロジェクトの設定（各自の環境のもの）
+.idea/
