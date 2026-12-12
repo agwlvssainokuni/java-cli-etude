@@ -53,13 +53,14 @@ class CliApplicationTest {
             return new SubCommand() {
                 @Override
                 public ArgumentSpec argumentSpec() {
-                    return ArgumentSpec.none();
+                    return ArgumentSpec.builder().runName("実行識別名").optional().build();
                 }
 
                 @Override
                 public ExitStatus execute(CommandContext context) {
                     bound.add(ExecutionContext.FUNCTION_ID.get());
                     bound.add(ExecutionContext.RUN_NAME.isBound() ? ExecutionContext.RUN_NAME.get() : "-");
+                    bound.add(context.runName().orElse("-"));
                     return ExitStatus.WARNING;
                 }
             };
@@ -106,8 +107,42 @@ class CliApplicationTest {
     @Test
     void returnsWarningAndBindsFunctionIdAndRunName() {
         ProbeCommands.bound.clear();
-        assertThat(run("--cli.run-name=run-1", "warn")).isEqualTo(4);
-        assertThat(ProbeCommands.bound).containsExactly("warn", "run-1");
+        assertThat(run("warn", "run-name=run-1")).isEqualTo(4);
+        assertThat(ProbeCommands.bound).containsExactly("warn", "run-1", "run-1");
+
+        ProbeCommands.bound.clear();
+        assertThat(run("warn")).isEqualTo(4);
+        assertThat(ProbeCommands.bound).containsExactly("warn", "-", "-");
+    }
+
+    @Test
+    void rejectsRunNameNotAcceptedOrInvalid(CapturedOutput output) {
+        assertThat(run("hello", "run-name=run-1")).isEqualTo(8);
+        assertThat(output.getErr()).contains("未定義の引数です: run-name");
+        assertThat(run("warn", "run-name=a/b")).isEqualTo(8);
+        assertThat(run("warn", "run-name=")).isEqualTo(8);
+        assertThat(output.getErr()).contains("実行識別名 として解釈できません").contains("run-name=<実行識別名>");
+    }
+
+    @Test
+    void countsLinesInRunSpace() throws IOException {
+        Files.createDirectories(baseDir.resolve("functions/count-lines"));
+        Path run1 = Files.createDirectories(baseDir.resolve("runs/count-lines/run-1"));
+        Files.writeString(run1.resolve("in.txt"), "a\nb\n");
+        String[] spring = {
+            "--cli.file-space.base-directory=" + baseDir,
+            "--cli.file-space.spaces.count-lines=functions/count-lines",
+            "--cli.file-space.run-spaces[0].function-id=count-lines",
+            "--cli.file-space.run-spaces[0].run-name=run-1",
+            "--cli.file-space.run-spaces[0].sub-path=runs/count-lines/run-1",
+        };
+
+        assertThat(run(concat(spring, "count-lines", "file=in.txt", "output=out.txt", "run-name=run-1"))).isZero();
+        assertThat(Files.readString(run1.resolve("out.txt"), StandardCharsets.UTF_8)).isEqualTo("2\n");
+        // 実行識別名がなければ機能ID 領域を見るので、ファイルがない
+        assertThat(run(concat(spring, "count-lines", "file=in.txt"))).isEqualTo(8);
+        // 設定にない実行識別名の実行領域は使えない
+        assertThat(run(concat(spring, "count-lines", "file=in.txt", "run-name=run-2"))).isEqualTo(8);
     }
 
     @Test

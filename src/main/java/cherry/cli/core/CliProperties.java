@@ -24,14 +24,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * CLI の設定（{@code cli.*}）。Spring Boot のパラメータ（{@code --cli.run-name=run-1} など）や
+ * CLI の設定（{@code cli.*}）。Spring Boot のパラメータ（{@code --cli.file-space.base-directory=...} など）や
  * {@code application.yml} で指定する。
  *
- * @param runName 実行識別名。指定すると、サブコマンドの実行中に基盤の {@code ExecutionContext.RUN_NAME} を束縛する
  * @param fileSpace ファイル領域の設定。指定しなければ、サブコマンドはファイル操作の窓口を使えない
  */
 @ConfigurationProperties("cli")
-public record CliProperties(@Nullable String runName, @Nullable FileSpaceProperties fileSpace) {
+public record CliProperties(@Nullable FileSpaceProperties fileSpace) {
 
     /**
      * ファイル領域の設定（{@code cli.file-space.*}）。領域はすべて基底ディレクトリ {@code app} の中に置く。

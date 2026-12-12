@@ -24,7 +24,7 @@ import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
 import cherry.filespace.FileSpaceManager;
-import cherry.filespace.FunctionSpace;
+import cherry.filespace.Space;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -34,17 +34,18 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * サブコマンド {@code count-lines}：自分の機能ID 領域のファイルの行数を数える（ファイルを扱う例）。
+ * サブコマンド {@code count-lines}：自分の領域のファイルの行数を数える（ファイルを扱う例）。
  *
- * <p>行数を標準出力に出し、{@code output} を指定すれば同じ領域のファイルにも書く。行数が 0 なら警告にする。
+ * <p>実行識別名（{@code run-name=...}）を指定すれば自分の実行領域、指定しなければ自分の機能ID 領域のファイルを扱う。
+ * 行数を標準出力に出し、{@code output} を指定すれば同じ領域のファイルにも書く。行数が 0 なら警告にする。
  */
 @Component("CountLines")
 public class CountLines implements SubCommand {
 
     static final Argument<String> FILE =
-            Argument.required("file", ArgumentType.STRING, "入力ファイル（機能ID 領域からの相対パス）");
+            Argument.required("file", ArgumentType.STRING, "入力ファイル（領域からの相対パス）");
     static final Argument<String> OUTPUT =
-            Argument.optional("output", ArgumentType.STRING, "行数を書くファイル（機能ID 領域からの相対パス。既にあれば上書き）");
+            Argument.optional("output", ArgumentType.STRING, "行数を書くファイル（領域からの相対パス。既にあれば上書き）");
     static final Argument<Charset> ENCODING =
             Argument.optional("encoding", ArgumentType.CHARSET, StandardCharsets.UTF_8, "入力ファイルの文字コード");
 
@@ -52,6 +53,7 @@ public class CountLines implements SubCommand {
             .add(FILE)
             .add(OUTPUT)
             .add(ENCODING)
+            .runName("実行識別名（指定すると実行領域のファイルを扱う）").optional()
             .build();
 
     @Override
@@ -69,7 +71,7 @@ public class CountLines implements SubCommand {
         Arguments args = context.arguments();
         Charset charset = args.get(ENCODING);
         FileSpaceManager manager = context.fileSpaceManager();
-        FunctionSpace own = manager.currentSpace();
+        Space own = context.runName().isPresent() ? manager.currentRunSpace() : manager.currentSpace();
 
         long count;
         try (BufferedReader reader = new BufferedReader(

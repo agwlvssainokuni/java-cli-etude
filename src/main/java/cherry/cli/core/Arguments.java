@@ -319,6 +319,11 @@ public final class Arguments {
         return raws;
     }
 
+    /** 実行識別名を返す（{@link CommandContext#runName()} のため）。受け取らない、または省略した場合は空。 */
+    Optional<String> runName() {
+        return spec.acceptsRunName() ? find(ArgumentSpec.RUN_NAME, ArgumentSpec.RUN_NAME_TYPE) : Optional.empty();
+    }
+
     private <T> Optional<T> value(String name) {
         @SuppressWarnings("unchecked") // parse で定義の型により変換した値で、呼び出し側で定義の型を照合済み
         T value = (T) values.get(name);

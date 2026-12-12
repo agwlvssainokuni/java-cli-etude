@@ -44,6 +44,20 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ArgumentSpec {
 
+    /**
+     * 実行識別名の引数名。{@link Builder#runName(String)} で宣言したサブコマンドだけが受け取る。
+     * 値は {@link CommandContext#runName()} で取り出し、実行中は基盤の {@code ExecutionContext.RUN_NAME} に束縛する。
+     */
+    public static final String RUN_NAME = "run-name";
+
+    /** 実行識別名の型。基盤の規則にそろえ、空文字と {@code /} を含む値を拒否する。 */
+    static final ArgumentType<String> RUN_NAME_TYPE = ArgumentType.of("実行識別名", s -> {
+        if (s.isEmpty() || s.contains("/")) {
+            throw new IllegalArgumentException("実行識別名は空でなく、/ を含まない値にしてください: " + s);
+        }
+        return s;
+    });
+
     private static final ArgumentSpec NONE = new ArgumentSpec(Map.of());
 
     private final Map<String, Argument<?>> arguments;
@@ -91,6 +105,7 @@ public final class ArgumentSpec {
      *         .charset("encoding", StandardCharsets.UTF_8, "文字コード") // 任意・省略時は UTF-8
      *         .integer("limit", 100, "上限")
      *         .add(DATE)                                             // Argument の定数
+     *         .runName("実行識別名").optional()                         // run-name=...（任意）
      *         .build();
      * }</pre>
      *
@@ -107,6 +122,15 @@ public final class ArgumentSpec {
      */
     public List<Argument<?>> arguments() {
         return List.copyOf(arguments.values());
+    }
+
+    /**
+     * 実行識別名（{@value #RUN_NAME}）を受け取るか。
+     *
+     * @return {@link Builder#runName(String)} で宣言していれば {@code true}
+     */
+    public boolean acceptsRunName() {
+        return arguments.containsKey(RUN_NAME);
     }
 
     /**
@@ -198,9 +222,13 @@ public final class ArgumentSpec {
          *
          * @param argument 引数の定義
          * @return このビルダー
-         * @throws IllegalArgumentException 同じ名前の引数が既にある場合
+         * @throws IllegalArgumentException 同じ名前の引数が既にある場合、{@value #RUN_NAME} を
+         *     {@link #runName(String)} 以外で加えた場合
          */
         public Builder add(Argument<?> argument) {
+            if (argument.name().equals(RUN_NAME) && argument.type() != RUN_NAME_TYPE) {
+                throw new IllegalArgumentException(RUN_NAME + " は実行識別名のために予約しています。runName(...) で宣言してください");
+            }
             if (arguments.putIfAbsent(argument.name(), argument) != null) {
                 throw new IllegalArgumentException("引数名が重複しています: " + argument.name());
             }
@@ -233,6 +261,22 @@ public final class ArgumentSpec {
          */
         public <T> Builder argument(String name, ArgumentType<T> type, T defaultValue, String description) {
             return add(Argument.optional(name, type, defaultValue, description));
+        }
+
+        /**
+         * 実行識別名（{@code run-name=...}）を、必須の引数として受け取ると宣言する。
+         * 直後に {@link #optional()} を呼ぶと任意になる（省略した場合は実行識別名を束縛しない）。
+         *
+         * <p>値は {@link CommandContext#runName()} で取り出す。実行中は基盤の {@code ExecutionContext.RUN_NAME} に
+         * 束縛するので、{@code FileSpaceManager#currentRunSpace()} で実行領域を使える。
+         * 空文字と {@code /} を含む値は、引数の誤りにする。
+         *
+         * @param description 説明
+         * @return このビルダー
+         * @throws IllegalArgumentException 既に宣言している場合
+         */
+        public Builder runName(String description) {
+            return add(Argument.required(RUN_NAME, RUN_NAME_TYPE, description));
         }
 
         /**

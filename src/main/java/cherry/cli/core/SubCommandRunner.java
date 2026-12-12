@@ -43,7 +43,7 @@ import org.springframework.stereotype.Component;
  * <ol>
  *   <li>サブコマンド名（kebab-case）を Bean 名（PascalCase）に変換し、{@link SubCommand} の Bean を取得する
  *   <li>{@link SubCommand#argumentSpec()} で引数を解析・検証する
- *   <li>機能ID（= サブコマンド名）と、指定があれば実行識別名（{@code cli.run-name}）を束縛して実行する
+ *   <li>機能ID（= サブコマンド名）と、実行識別名（サブコマンドが受け取る場合の {@code run-name=...}）を束縛して実行する
  * </ol>
  * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
@@ -55,7 +55,6 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private final ListableBeanFactory beanFactory;
     private final ObjectProvider<FileSpaces> fileSpaces;
-    private final CliProperties properties;
     private ExitStatus exitStatus = ExitStatus.ERROR;
 
     /**
@@ -63,13 +62,10 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      *
      * @param beanFactory サブコマンドの Bean を探す Bean ファクトリ
      * @param fileSpaces ファイル領域（設定がなければ利用不可）
-     * @param properties CLI の設定
      */
-    public SubCommandRunner(ListableBeanFactory beanFactory, ObjectProvider<FileSpaces> fileSpaces,
-            CliProperties properties) {
+    public SubCommandRunner(ListableBeanFactory beanFactory, ObjectProvider<FileSpaces> fileSpaces) {
         this.beanFactory = beanFactory;
         this.fileSpaces = fileSpaces;
-        this.properties = properties;
     }
 
     @Override
@@ -137,9 +133,9 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
     /** 機能ID と実行識別名を束縛して、サブコマンドを実行する。ファイル操作の窓口は束縛の中で閉じる。 */
     private ExitStatus run(String name, SubCommand command, Arguments arguments) throws Exception {
         ScopedValue.Carrier carrier = ScopedValue.where(ExecutionContext.FUNCTION_ID, name);
-        String runName = properties.runName();
-        if (runName != null) {
-            carrier = carrier.where(ExecutionContext.RUN_NAME, runName);
+        Optional<String> runName = arguments.runName();
+        if (runName.isPresent()) {
+            carrier = carrier.where(ExecutionContext.RUN_NAME, runName.get());
         }
         return carrier.call(() -> {
             try (DefaultCommandContext context = new DefaultCommandContext(name, arguments, fileSpaces)) {

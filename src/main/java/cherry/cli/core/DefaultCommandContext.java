@@ -18,6 +18,7 @@ package cherry.cli.core;
 
 import cherry.filespace.FileSpaceManager;
 import cherry.filespace.FileSpaces;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -43,6 +44,11 @@ final class DefaultCommandContext implements CommandContext, AutoCloseable {
     @Override
     public Arguments arguments() {
         return arguments;
+    }
+
+    @Override
+    public Optional<String> runName() {
+        return arguments.runName();
     }
 
     @Override

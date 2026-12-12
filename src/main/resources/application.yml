@@ -11,8 +11,6 @@ logging:
 
 # CLI の設定（CliProperties）。コマンドラインの --cli.xxx=... でも指定できる。
 cli:
-  # 実行識別名。指定すると、サブコマンドの実行中に ExecutionContext.RUN_NAME を束縛する。
-  # run-name: run-1
   # ファイル領域。base-directory を指定したときだけ有効になる（ディレクトリはあらかじめ作っておく）。
   # file-space:
   #   base-directory: /var/app/data

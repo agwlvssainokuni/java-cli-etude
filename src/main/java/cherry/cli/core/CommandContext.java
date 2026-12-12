@@ -17,6 +17,7 @@
 package cherry.cli.core;
 
 import cherry.filespace.FileSpaceManager;
+import java.util.Optional;
 
 /** サブコマンドの実行の文脈。仕組みが作り、{@link SubCommand#execute} に渡す。 */
 public interface CommandContext {
@@ -36,10 +37,20 @@ public interface CommandContext {
     Arguments arguments();
 
     /**
+     * 実行識別名を返す。
+     *
+     * <p>引数の仕様で {@link ArgumentSpec.Builder#runName(String)} を宣言したサブコマンドが、
+     * {@code run-name=...} で受け取る。指定があれば、実行中は基盤の {@code ExecutionContext.RUN_NAME} に束縛している。
+     *
+     * @return 実行識別名。受け取らない、または省略された場合は空
+     */
+    Optional<String> runName();
+
+    /**
      * ファイル操作の窓口を返す。初回の呼び出しで開き、サブコマンドの終了時に仕組みが閉じる（一時領域も消える）。
      *
      * <p>自分の機能ID 領域は {@code fileSpaceManager().currentSpace()} で取る。
-     * 実行識別名（{@code --cli.run-name=...}）を指定した場合は、{@code currentRunSpace()} で実行領域を取れる。
+     * 実行識別名（{@link #runName()}）がある場合は、{@code currentRunSpace()} で実行領域を取れる。
      *
      * @return ファイル操作の窓口
      * @throws IllegalStateException ファイル領域が設定されていない（{@code cli.file-space.*} がない）場合

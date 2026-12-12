@@ -97,13 +97,39 @@ int limit = args.getInteger("limit");
 - 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
 - 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。
 - ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は初回に開き、終了時に閉じます。
-- 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。`--cli.run-name=...` を指定すると、実行識別名（`ExecutionContext.RUN_NAME`）も束縛します。
+- 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。
+
+### 実行識別名（`run-name`）
+
+同じサブコマンドを実行領域ごとに並行に動かす場合は、引数の仕様で `runName(...)` を宣言します。宣言したサブコマンドだけが `run-name=...` を受け取ります（宣言していなければ未定義の引数として `8`）。
+
+```java
+ArgumentSpec.builder()
+        .string("file", "入力ファイル")
+        .runName("実行識別名")              // 必須。.optional() を付ければ任意
+        .build();
+
+Optional<String> runName = context.runName();
+Space space = runName.isPresent() ? manager.currentRunSpace() : manager.currentSpace();
+```
+
+- 値があれば、実行中は基盤の実行識別名（`ExecutionContext.RUN_NAME`）に束縛します。省略した場合は束縛しません（基盤では、その機能IDのすべての実行領域を使えます）。
+- 空文字と `/` を含む値は引数の誤り（`8`）です。`run-name` は予約した名前で、`runName(...)` 以外では定義できません。
+
+```sh
+java -jar build/libs/java-cli-etude.jar \
+    --cli.file-space.base-directory=/var/app/data \
+    --cli.file-space.spaces.count-lines=functions/count-lines \
+    --cli.file-space.run-spaces[0].function-id=count-lines \
+    --cli.file-space.run-spaces[0].run-name=run-1 \
+    --cli.file-space.run-spaces[0].sub-path=runs/count-lines/run-1 \
+    count-lines file=in.txt run-name=run-1
+```
 
 ## 設定（`cli.*`）
 
 | プロパティ | 内容 |
 |---|---|
-| `cli.run-name` | 実行識別名（任意） |
 | `cli.file-space.base-directory` | 基底ディレクトリ `app`。指定したときだけファイル領域が有効になる。あらかじめ作っておく |
 | `cli.file-space.temp-space` | 一時領域のサブパス（既定 `temp`） |
 | `cli.file-space.spaces.<機能ID>` | 機能ID 領域のサブパス。機能ID はサブコマンド名 |

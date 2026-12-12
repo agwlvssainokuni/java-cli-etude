@@ -195,6 +195,34 @@ class ArgumentSpecTest {
     }
 
     @Test
+    void acceptsRunName() throws ArgumentException {
+        ArgumentSpec required = ArgumentSpec.builder().string("file", "入力").runName("実行識別名").build();
+        assertThat(required.acceptsRunName()).isTrue();
+        assertThat(required.parse(List.of("file=a", "run-name=run-1")).runName()).hasValue("run-1");
+        assertThatThrownBy(() -> required.parse(List.of("file=a"))).hasMessageContaining("必須の引数がありません: run-name");
+        assertThatThrownBy(() -> required.parse(List.of("file=a", "run-name=a/b")))
+                .hasMessageContaining("実行識別名 として解釈できません");
+        assertThatThrownBy(() -> required.parse(List.of("file=a", "run-name="))).isInstanceOf(ArgumentException.class);
+
+        ArgumentSpec optional = ArgumentSpec.builder().runName("実行識別名").optional().build();
+        assertThat(optional.parse(List.of()).runName()).isEmpty();
+
+        ArgumentSpec none = ArgumentSpec.builder().string("file", "入力").build();
+        assertThat(none.acceptsRunName()).isFalse();
+        assertThat(none.parse(List.of("file=a")).runName()).isEmpty();
+        assertThatThrownBy(() -> none.parse(List.of("file=a", "run-name=run-1")))
+                .hasMessageContaining("未定義の引数です: run-name");
+    }
+
+    @Test
+    void reservesRunName() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("run-name", "x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("予約");
+        assertThatThrownBy(() -> ArgumentSpec.builder().runName("a").runName("b"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("重複");
+    }
+
+    @Test
     void customType() throws ArgumentException {
         Argument<Integer> port = Argument.required("port", ArgumentType.of("ポート番号", s -> {
             int value = Integer.parseInt(s);
