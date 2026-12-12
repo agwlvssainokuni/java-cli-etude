@@ -31,7 +31,7 @@ dependencies {
 |---|---|
 | `SampleApplication` | 起動（`CliLauncher.run`） |
 | `command.Hello` | `hello`：挨拶を出す（`name`・`times`。`times` は制約 `min(1)`） |
-| `command.CountLines` | `count-lines`：ファイルの行数を数える（`file`・`output`・`encoding`・`run-name`） |
+| `command.CountLines` | `count-lines`：ファイルの行数を数える（`file`・`output`・`encoding`・`run-name`・`dry-run`。`dry-run=true` なら `output` に書かない） |
 
 ## ビルドと実行
 

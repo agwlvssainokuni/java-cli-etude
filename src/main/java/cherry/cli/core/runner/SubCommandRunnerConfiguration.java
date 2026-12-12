@@ -16,6 +16,7 @@
 
 package cherry.cli.core.runner;
 
+import cherry.cli.core.config.CliProperties;
 import cherry.filespace.FileSpaces;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -50,10 +51,11 @@ public class SubCommandRunnerConfiguration {
      *
      * @param registry サブコマンドの台帳
      * @param fileSpaces ファイル領域
+     * @param properties CLI の設定（中断を受け取ってから待つ時間）
      * @return Runner
      */
     @Bean
-    SubCommandRunner subCommandRunner(SubCommandRegistry registry, FileSpaces fileSpaces) {
-        return new SubCommandRunner(registry, fileSpaces);
+    SubCommandRunner subCommandRunner(SubCommandRegistry registry, FileSpaces fileSpaces, CliProperties properties) {
+        return new SubCommandRunner(registry, fileSpaces, properties.shutdown().gracePeriod());
     }
 }

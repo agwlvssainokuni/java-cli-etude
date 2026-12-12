@@ -28,6 +28,7 @@ java -jar <アプリケーションの jar> [--spring.prop=value ...] <subcomman
 - それ以外の引数のうち、先頭がサブコマンド名（kebab-case）、残りがサブコマンドの引数（`name=value`）です。
 - 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
 - 開始のログには引数（秘密の値は `***`）を、終了のログには終了状態・終了コード・経過時間（例：`NORMAL(0) 1.234s`）を出します。
+- 実行中に中断（Ctrl+C・SIGTERM）を受け取ると、サブコマンドに中断を知らせ（`context.isCancelled()`・スレッドの割り込み）、終わるのを待ってから（上限は `cli.shutdown.grace-period`、既定 10 秒）、「サブコマンドが中断されました」と記録して `8` で終わります。上限を過ぎたら、待たずに `8` で打ち切ります。
 - 組み込みの `help` は、使い方を標準出力に出して `0` で終わります。`help` は全体の使い方とサブコマンドの一覧、`help <subcommand>` はそのサブコマンドの引数です。`help` は予約した名前で、Bean 名 `Help` のサブコマンドは呼べません。
 
 ```sh
@@ -86,12 +87,15 @@ void greets() {
 次の例は、事例の `count-lines`（`examples/cli-sample`）です。
 引数は `ArgumentSpec.builder()` の型名のメソッドで定義し、型名のゲッターで名前を指定して取り出します。
 型名のメソッドは、省略時の値を渡さなければ必須、渡せば任意で、直後に `optional()` を付けると任意（省略時は値なし）になります。
+複数の値を受け取る引数は `list(名前, 要素の型, 説明)` で定義し、コマンドラインでは要素をカンマ区切りで書きます（`files=a.txt,b.txt`。値にカンマは含められません。`files=` は空のリスト）。取り出しは `getList(名前, 要素の型)` です。
+
 値の範囲や形は、直後に制約を付けて宣言します。制約に合わない値は、引数の誤り（`8`）になり、使い方に制約が出ます。省略時の値も制約に合わなければなりません。
 
 | 制約 | 付けられる型 | 例 |
 |---|---|---|
 | `min(下限)`・`max(上限)` | 整数・10 進数 | `.integer("times", 1, "回数").min(1).max(10)` |
 | `matches(正規表現)` | 文字列（値の全体が一致） | `.string("code", "コード").matches("[A-Z]{3}")` |
+| `minSize(下限)`・`maxSize(上限)` | リスト（要素の数） | `.list("files", ArgumentType.STRING, "ファイル").minSize(1)` |
 | `Argument#withConstraint(説明, 条件)` | すべて（定数で宣言する場合） | `Argument.required("port", ArgumentType.INTEGER, "ポート").withConstraint("1〜65535", p -> 1 <= p && p <= 65535)` |
 
 パスワードやトークンなどの秘密の値は、直後に `sensitive()` を付けます（`optional()` の前でも後でもよい）。開始のログ（`asMap()`）、解析の誤りのメッセージ、使い方の省略時の値に、値の代わりに `***` を出します。取り出す値は、指定した値のままです。
@@ -135,6 +139,7 @@ public class CountLines implements SubCommand {
 | `DATE_TIME` | `dateTime` | `getDateTime` / `findDateTime` |
 | `CHARSET` | `charset` | `getCharset` / `findCharset` |
 | `enumOf(列挙型)` | `enumeration` | `getEnum` / `findEnum` |
+| `listOf(要素の型)` | `list` | `getList(名前, 要素の型)` / `findList` |
 | 独自の型 | `argument(name, type, ...)` | `get(name, type)` / `find(name, type)` |
 
 定義と違う型のゲッターで取り出すと `IllegalArgumentException` になります（プログラムの誤り）。
@@ -184,6 +189,24 @@ java -jar build/libs/cli-sample.jar \
     count-lines file=in.txt run-name=run-1
 ```
 
+### 試しに動かす（`dry-run`）
+
+書き込みなどの副作用を起こさずに、何をするかだけを確かめたいサブコマンドは、引数の仕様で `dryRun(...)` を宣言します。宣言したサブコマンドだけが `dry-run=true` を受け取ります（省略時は `false`。宣言していなければ未定義の引数として `8`）。
+
+```java
+ArgumentSpec.builder()
+        .string("file", "入力ファイル")
+        .dryRun("true なら書き込まない")
+        .build();
+
+if (!context.dryRun()) {
+    manager.write(...);
+}
+```
+
+- `dry-run=true` のとき、開始のログは「サブコマンドを開始します（dry-run）」になります。何をしないかは、サブコマンドが決めます。
+- `dry-run` は予約した名前で、`dryRun(...)` 以外では定義できません。
+
 ## パッケージ
 
 | パッケージ | 内容 |
@@ -207,3 +230,4 @@ java -jar build/libs/cli-sample.jar \
 | `cli.file-space.shared-spaces.<ID>.*` | 共用領域（`sub-path`、`function-ids`） |
 | `cli.file-space.run-spaces[n].*` | 実行領域（`function-id`、`run-name`、`sub-path`） |
 | `cli.file-space.transfers[n].*` | 許可ルール（`from`、`to`、`actions`） |
+| `cli.shutdown.grace-period` | 中断（Ctrl+C・SIGTERM）を受け取ってから、サブコマンドが終わるのを待つ時間の上限（既定 `10s`） |

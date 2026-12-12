@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,6 +45,7 @@ public class CountLines implements SubCommand {
             .string("output", "行数を書くファイル（領域からの相対パス。既にあれば上書き）").optional()
             .charset("encoding", StandardCharsets.UTF_8, "入力ファイルの文字コード")
             .runName("実行識別名（指定すると実行領域のファイルを扱う）").optional()
+            .dryRun("true なら行数を数えるだけで、output には書かない")
             .build();
 
     @Override
@@ -70,8 +72,14 @@ public class CountLines implements SubCommand {
         }
         System.out.println(count);
 
-        args.findString("output")
-                .ifPresent(output -> manager.write(own.path(output), (count + "\n").getBytes(charset), true));
+        Optional<String> output = args.findString("output");
+        if (output.isPresent()) {
+            if (context.dryRun()) {
+                System.out.println("dry-run のため書きません: " + output.get());
+            } else {
+                manager.write(own.path(output.get()), (count + "\n").getBytes(charset), true);
+            }
+        }
         return count == 0 ? ExitStatus.WARNING : ExitStatus.NORMAL;
     }
 }

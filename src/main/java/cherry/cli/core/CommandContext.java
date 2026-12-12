@@ -52,6 +52,33 @@ public interface CommandContext {
     }
 
     /**
+     * 試しに動かす指定を返す。
+     *
+     * <p>引数の仕様で {@link cherry.cli.core.argument.ArgumentSpecBuilder#dryRun(String)} を宣言したサブコマンドが、
+     * {@code dry-run=true} で受け取る。{@code true} のとき、サブコマンドは書き込みなどの副作用を起こさない。
+     * {@code arguments().dryRun()} と同じ。
+     *
+     * @return {@code dry-run=true} なら {@code true}。受け取らない、または省略された場合は {@code false}
+     */
+    default boolean dryRun() {
+        return arguments().dryRun();
+    }
+
+    /**
+     * 中断（Ctrl+C・SIGTERM）を要求されたかを返す。
+     *
+     * <p>中断を受け取ると、仕組みはサブコマンドを実行するスレッドに割り込み（{@link Thread#interrupt()}）、
+     * サブコマンドが終わるのを待つ（上限は {@code cli.shutdown.grace-period}）。時間のかかるサブコマンドは、
+     * これを時々調べるか、{@link InterruptedException} を受けて、後始末をしてから早めに戻る。
+     * 中断されたサブコマンドは、戻した終了状態にかかわらず {@link ExitStatus#ERROR} になる。
+     *
+     * @return 中断を要求されていれば {@code true}
+     */
+    default boolean isCancelled() {
+        return false;
+    }
+
+    /**
      * ファイル操作の窓口を返す。
      *
      * <p>窓口は仕組み（{@link cherry.cli.core.runner.SubCommandRunner}）がサブコマンドの実行の前に開き、終了時に閉じる（一時領域も消える）。

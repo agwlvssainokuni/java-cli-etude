@@ -22,11 +22,13 @@ import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.ArgumentSpec;
+import cherry.cli.core.argument.ArgumentType;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -127,5 +129,14 @@ class UsagePrinterTest {
         printer.print("limited", command("", spec));
         assertThat(printed()).contains(argumentLine("times=<整数>", "（省略時: 1、1 以上、10 以下）回数"))
                 .contains(argumentLine("code=<文字列>", "（必須、形 [A-Z]{3}）コード"));
+    }
+
+    @Test
+    void showsListArgument() {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .list("files", ArgumentType.STRING, List.of("a.txt", "b.txt"), "ファイル").minSize(1)
+                .build();
+        printer.print("many", command("", spec));
+        assertThat(printed()).contains(argumentLine("files=<文字列,...>", "（省略時: a.txt,b.txt、要素 1 個以上）ファイル"));
     }
 }

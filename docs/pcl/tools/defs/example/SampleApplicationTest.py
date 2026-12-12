@@ -38,6 +38,7 @@ IN-5.1 `output` を指定
 IN-5.2 `encoding=UTF-16BE`
 IN-5.3 `encoding` を省略（UTF-8）
 IN-5.4 `run-name=run-1`
+IN-5.5 `dry-run=true`
 OU-1 終了コード
 OU-1.1 0（正常）
 OU-1.2 4（警告）
@@ -49,6 +50,7 @@ OU-2.3 挨拶を出さない
 OU-2.4 行数を出す
 OU-2.5 開始・終了のログ（`application.yml` の `logging.level.cherry.cli: info` による）
 OU-2.6 失敗のログ（サブコマンド名）
+OU-2.7 `dry-run` のため書かないと出し、開始のログを「サブコマンドを開始します（dry-run）」にする
 OU-3 標準エラー
 OU-3.1 サブコマンドの一覧（名前と説明）
 OU-3.2 `times` の制約の誤りのメッセージと、制約つきの使い方（`（省略時: 1、1 以上）`）
@@ -56,6 +58,7 @@ OU-4 ファイル
 OU-4.1 `output` に行数を書く（機能ID 領域）
 OU-4.2 `output` を UTF-16BE で書く
 OU-4.3 `output` に行数を書く（実行領域）
+OU-4.4 `output` を書かない
 """)
 B = "IN-1.1 IN-1.3"
 entries = [
@@ -70,6 +73,7 @@ entries = [
     (f"{B} IN-2.3 IN-4.4 IN-5.1 IN-5.2 OU-1.1 OU-2.4 OU-4.2", "`countLinesWithEncoding`（`encoding=UTF-16BE`） — UTF-16BE で読んで 1 行と数え、`output` も UTF-16BE で書く"),
     (f"{B} IN-2.3 IN-4.4 IN-5.3 OU-1.1 OU-2.4", "`countLinesWithEncoding`（`encoding` を省略） — UTF-8 で読むと `0x0A` のバイトを改行と見て 3 行と数える"),
     (f"{B} IN-1.2 IN-2.3 IN-4.5 IN-5.1 IN-5.4 OU-1.1 OU-4.3", "`countLinesInRunSpace` — 実行領域のファイルを数え、実行領域の `output` に `2` を書いて 0"),
+    (f"{B} IN-2.3 IN-4.1 IN-5.1 IN-5.5 OU-1.1 OU-2.4 OU-2.7 OU-4.4", "`countLinesDryRunDoesNotWrite`（`dry-run=true`） — 行数を出し、`output` には書かずに 0"),
 ]
 cols = {f"C{n:02d}": set(m.split()) for n, (m, _) in enumerate(entries, start=1)}
 mapping = "\n".join(f"- C{n:02d}: {t}" for n, (_, t) in enumerate(entries, start=1))
@@ -91,7 +95,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。`helloGreetsWithDefaults` は、出力とログを別の列にしています。7 メソッドで 11 列です。
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。`helloGreetsWithDefaults` は、出力とログを別の列にしています。8 メソッドで 12 列です。
 - 文字コード（C09・C10）は、`U+0A0A`（UTF-16BE で `0x0A 0x0A`）を使い、読む文字コードで行数が変わることで、`encoding` が入力に効くことを確かめています。
 - アサーションの弱い列：
   - C08：失敗のログと終了コードだけで、失敗の理由（ファイルを開けないこと）は確かめていません。

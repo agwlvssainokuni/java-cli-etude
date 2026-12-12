@@ -54,6 +54,12 @@ public final class ArgumentSpec {
         return s;
     });
 
+    /**
+     * 試しに動かす指定の引数名。{@link ArgumentSpecBuilder#dryRun(String)} で宣言したサブコマンドだけが受け取る
+     * （{@code dry-run=true}。省略時は {@code false}）。値は {@link cherry.cli.core.CommandContext#dryRun()} で取り出す。
+     */
+    public static final String DRY_RUN = "dry-run";
+
     private static final ArgumentSpec NONE = new ArgumentSpec(Map.of());
 
     private final Map<String, Argument<?>> arguments;
@@ -117,6 +123,15 @@ public final class ArgumentSpec {
      */
     boolean acceptsRunName() {
         return arguments.containsKey(RUN_NAME);
+    }
+
+    /**
+     * 試しに動かす指定（{@value #DRY_RUN}）を受け取るか。
+     *
+     * @return {@link ArgumentSpecBuilder#dryRun(String)} で宣言していれば {@code true}
+     */
+    boolean acceptsDryRun() {
+        return arguments.containsKey(DRY_RUN);
     }
 
     /**

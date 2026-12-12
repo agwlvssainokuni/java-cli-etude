@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -284,6 +285,33 @@ public final class Arguments {
     }
 
     /**
+     * リストの引数の値を返す（{@code builder().list(...)} または {@link ArgumentType#listOf} で定義した引数）。
+     *
+     * @param <E> 要素の型
+     * @param name 引数名
+     * @param element 要素の型（定義と同じインスタンス）
+     * @return 値（変更できないリスト。空の値なら空のリスト）。指定がなく、省略時の値もなければ空
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     */
+    public <E> Optional<List<E>> findList(String name, ArgumentType<E> element) {
+        return find(name, ArgumentType.listOf(element));
+    }
+
+    /**
+     * 値があるリストの引数の値を返す（{@code builder().list(...)} または {@link ArgumentType#listOf} で定義した引数）。
+     *
+     * @param <E> 要素の型
+     * @param name 引数名
+     * @param element 要素の型（定義と同じインスタンス）
+     * @return 値（変更できないリスト。空の値なら空のリスト）
+     * @throws IllegalArgumentException 仕様にない名前の場合、定義の型と違う場合（プログラムの誤り）
+     * @throws IllegalStateException 値がない場合
+     */
+    public <E> List<E> getList(String name, ArgumentType<E> element) {
+        return get(name, ArgumentType.listOf(element));
+    }
+
+    /**
      * 列挙型の引数の値を返す（{@link ArgumentType#enumOf} で定義した引数）。
      *
      * @param <E> 列挙型
@@ -330,6 +358,16 @@ public final class Arguments {
      */
     public Optional<String> runName() {
         return spec.acceptsRunName() ? find(ArgumentSpec.RUN_NAME, ArgumentSpec.RUN_NAME_TYPE) : Optional.empty();
+    }
+
+    /**
+     * 試しに動かす指定（{@value ArgumentSpec#DRY_RUN}）を返す。サブコマンドは {@link cherry.cli.core.CommandContext#dryRun()} で取り出す。
+     *
+     * @return {@code dry-run=true} なら {@code true}。受け取らない（{@link ArgumentSpecBuilder#dryRun(String)} を宣言していない）、
+     *     または省略した場合は {@code false}
+     */
+    public boolean dryRun() {
+        return spec.acceptsDryRun() && find(ArgumentSpec.DRY_RUN, ArgumentType.DRY_RUN_FLAG).orElse(Boolean.FALSE);
     }
 
     private <T> Optional<T> value(String name) {

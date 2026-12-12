@@ -17,6 +17,7 @@
 package cherry.cli.core.config;
 
 import cherry.filespace.config.TransferAction;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -28,9 +29,19 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * {@code application.yml} で指定する。
  *
  * @param fileSpace ファイル領域の設定（必須。指定しなければ起動に失敗する）
+ * @param shutdown 中断（Ctrl+C・SIGTERM）の扱いの設定
  */
 @ConfigurationProperties("cli")
-public record CliProperties(@Nullable FileSpaceProperties fileSpace) {
+public record CliProperties(@Nullable FileSpaceProperties fileSpace, @DefaultValue ShutdownProperties shutdown) {
+
+    /**
+     * 中断の扱いの設定（{@code cli.shutdown.*}）。
+     *
+     * @param gracePeriod 中断を受け取ってから、サブコマンドが終わるのを待つ時間の上限（既定は 10 秒）。
+     *     過ぎたら、サブコマンドの終わりを待たずに終了コード 8 で打ち切る
+     */
+    public record ShutdownProperties(@DefaultValue("10s") Duration gracePeriod) {
+    }
 
     /**
      * ファイル領域の設定（{@code cli.file-space.*}）。領域はすべて基底ディレクトリ {@code app} の中に置く。

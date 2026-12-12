@@ -20,7 +20,9 @@ import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
@@ -54,6 +56,9 @@ public final class ArgumentType<T> {
     /** 真偽値（{@code true} または {@code false}。大文字と小文字を区別しない）。 */
     public static final ArgumentType<Boolean> BOOLEAN = of("true|false", ArgumentType::parseBoolean);
 
+    /** 予約した引数 {@code dry-run} の型（{@link #BOOLEAN} と同じ変換。予約した引数かを見分けるために別のインスタンスにする）。 */
+    static final ArgumentType<Boolean> DRY_RUN_FLAG = of("true|false", ArgumentType::parseBoolean);
+
     /** 日付（ISO 8601 の {@code yyyy-MM-dd}）。 */
     public static final ArgumentType<LocalDate> DATE = of("yyyy-MM-dd", LocalDate::parse);
 
@@ -75,12 +80,23 @@ public final class ArgumentType<T> {
     private final String displayName;
     private final Function<String, ? extends T> parser;
     private final Function<? super T, String> formatter;
+    private final boolean list;
+    private volatile @Nullable ArgumentType<List<T>> listType;
 
     private ArgumentType(
             String displayName, Function<String, ? extends T> parser, Function<? super T, String> formatter) {
         this.displayName = Objects.requireNonNull(displayName, "displayName");
         this.parser = Objects.requireNonNull(parser, "parser");
         this.formatter = Objects.requireNonNull(formatter, "formatter");
+        this.list = false;
+    }
+
+    private ArgumentType(String displayName, Function<String, ? extends T> parser, Function<? super T, String> formatter,
+            boolean list) {
+        this.displayName = displayName;
+        this.parser = parser;
+        this.formatter = formatter;
+        this.list = list;
     }
 
     /**
@@ -143,6 +159,60 @@ public final class ArgumentType<T> {
     }
 
     /**
+     * 要素の型のリストの型を返す。コマンドラインでは、要素をカンマ区切りで書く（{@code files=a.txt,b.txt}）。
+     * 空の値（{@code files=}）は、要素のない空のリストになる。要素の値にカンマは含められない。
+     *
+     * <p>型の名前は {@code <要素の型の名前>,...}、値の書き方は要素の書き方をカンマでつないだもの。
+     * 同じ要素の型には、いつも同じインスタンスを返す（{@link Arguments#getList} で型を照合できる）。
+     *
+     * @param <E> 要素の型
+     * @param element 要素の型
+     * @return リストの型（変更できないリスト）
+     * @throws IllegalArgumentException 要素の型がリストの型の場合
+     */
+    public static <E> ArgumentType<List<E>> listOf(ArgumentType<E> element) {
+        if (element.list) {
+            throw new IllegalArgumentException("リストの型を要素にはできません: " + element.displayName);
+        }
+        ArgumentType<List<E>> type = element.listType;
+        if (type == null) {
+            synchronized (element) {
+                type = element.listType;
+                if (type == null) {
+                    type = new ArgumentType<>(element.displayName + ",...", raw -> parseList(element, raw),
+                            values -> values.stream().map(element::format).collect(Collectors.joining(",")), true);
+                    element.listType = type;
+                }
+            }
+        }
+        return type;
+    }
+
+    private static <E> List<E> parseList(ArgumentType<E> element, String raw) {
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        List<E> values = new ArrayList<>();
+        for (String part : raw.split(",", -1)) {
+            E value = element.apply(part);
+            if (value == null) {
+                throw element.nullResult();
+            }
+            values.add(value);
+        }
+        return List.copyOf(values);
+    }
+
+    /**
+     * リストの型か（{@link #listOf} で作った型か）。
+     *
+     * @return リストの型なら {@code true}
+     */
+    boolean isList() {
+        return list;
+    }
+
+    /**
      * 型の名前を返す。
      *
      * @return 型の名前
@@ -188,7 +258,7 @@ public final class ArgumentType<T> {
      * @return 例外
      */
     IllegalStateException nullResult() {
-        return new IllegalStateException("型 " + displayName + " の変換の関数が null を返しました（null を返してはならない）");
+        return new NullResultException("型 " + displayName + " の変換の関数が null を返しました（null を返してはならない）");
     }
 
     /**
@@ -214,5 +284,16 @@ public final class ArgumentType<T> {
     @Override
     public String toString() {
         return displayName;
+    }
+
+    /** 変換の関数が {@code null} を返したこと（プログラムの誤り）。解析で、変換できない値（利用者の誤り）と区別する。 */
+    static final class NullResultException extends IllegalStateException {
+
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
+
+        NullResultException(String message) {
+            super(message);
+        }
     }
 }

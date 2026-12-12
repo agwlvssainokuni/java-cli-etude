@@ -83,6 +83,9 @@ final class ArgumentParser {
         Object converted;
         try {
             converted = argument.type().apply(value);
+        } catch (ArgumentType.NullResultException e) {
+            // リストの要素の変換の関数が null を返した（プログラムの誤り）
+            throw new IllegalStateException("引数 " + argument.name() + " の値を変換できません", e);
         } catch (RuntimeException e) {
             String shown = argument.sensitive() ? "（秘密の値のため表示しない）" : ": " + value;
             throw new ArgumentException("引数 " + argument.name() + " の値を " + argument.type().displayName()

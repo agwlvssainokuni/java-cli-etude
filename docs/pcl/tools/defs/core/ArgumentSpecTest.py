@@ -35,12 +35,15 @@ IN-2.4.6 必須でない引数の直後に `optional()`（省略時の値あり�
 IN-2.4.7 引数を加える前に `sensitive()`
 IN-2.4.8 省略時の値が制約に合わない
 IN-2.4.9 制約を付けられない（引数を加える前、型が違う）
+IN-2.4.10 予約した名前 `dry-run` を `dryRun` 以外で定義
+IN-2.4.11 リストの型を要素にする（`listOf(listOf(...))`）
 IN-2.5 規則に合う名前（英字で始まり、英数字・`.`・`_`・`-` からなる）
 IN-2.6 秘密の値（`sensitive()`）
 IN-2.7 値の制約
 IN-2.7.1 下限・上限（`min`・`max`）
 IN-2.7.2 形（`matches`）
 IN-2.7.3 独自の制約（`Argument#withConstraint`）
+IN-2.7.4 要素の数（`minSize`・`maxSize`）
 IN-3 値の型（`ArgumentType`）
 IN-3.1 `STRING`
 IN-3.2 `INTEGER`
@@ -55,6 +58,7 @@ IN-3.10 `ArgumentType.of`（独自の型）
 IN-3.11 実行識別名（`runName` の型）
 IN-3.12 `ArgumentType.of` に書き方の関数を渡す（独自の型）
 IN-3.13 `ArgumentType.of` の変換の関数が `null` を返す（プログラムの誤り）
+IN-3.14 リストの型（`listOf`・`list`。要素は文字列・整数・列挙型）
 IN-4 コマンドラインの引数（`parse` に渡す `name=value`）
 IN-4.1 正しい値を指定
 IN-4.2 値に `=` を含む（`file=a=b.txt`）
@@ -70,6 +74,8 @@ IN-4.11 同じ名前を 2 回
 IN-4.12 列挙値を定数名の形で指定（アンダースコア区切り。`DRY_RUN`・`dry_run`）
 IN-4.13 制約に合う値（境界の値を含む）
 IN-4.14 制約に合わない値
+IN-4.15 カンマ区切りの複数の値（空の要素を含む）
+IN-4.16 空の値（`files=`）
 IN-5 値の取り出し方
 IN-5.1 `get(Argument)`
 IN-5.2 `find(Argument)`
@@ -83,6 +89,7 @@ IN-5.7.2 名前が同じで型の違う `Argument`
 IN-5.7.3 定義と違う型で取り出す
 IN-5.7.4 仕様にない名前
 IN-5.7.5 値のない引数を `get`
+IN-5.8 `getList`・`findList`（リスト）
 IN-6 ビルダーの状態
 IN-6.1 `build()` のあとに `add`
 IN-7 実行識別名（`run-name`）の宣言
@@ -95,6 +102,9 @@ IN-8.2 型に変換できない値のあとに、未定義の引数
 IN-8.3 型に変換できない値と、必須の引数の欠落
 IN-8.4 未定義の引数と、必須の引数の欠落
 IN-8.5 必須の引数が複数ない
+IN-9 試しに動かす指定（`dry-run`）の宣言
+IN-9.1 宣言する（`dryRun(...)`）
+IN-9.2 宣言しない
 OU-1 解析した値
 OU-1.1 指定した値を型に変換して返す
 OU-1.2 省略時の値を返す
@@ -105,6 +115,8 @@ OU-1.6 書き方の文字列を、もう一度解析できる
 OU-1.7 `asMap()` は、指定した引数を指定した順に、続けて省略時の値を補った引数を定義した順に並べる
 OU-1.8 `asMap()` は変更できない
 OU-1.9 `asMap()` は秘密の値を `***` にする（取り出す値は、指定した値・省略時の値のまま）
+OU-1.10 リストは、要素ごとに変換した変更できないリスト（空の値は空のリスト、空の要素は空文字）
+OU-1.11 `dryRun()` が指定（`true`・`false`）を返す。宣言していないか省略した場合は `false`
 OU-2 解析の誤り
 OU-2.1 `ArgumentException` になる
 OU-2.2 メッセージ：`name=value` の形で指定する
@@ -125,6 +137,7 @@ OU-3.6 メッセージ：名前が規則に合わない（引数名）
 OU-3.7 メッセージ：`sensitive()` の前に引数がない
 OU-3.8 メッセージ：省略時の値が条件に合わない（引数名・制約の説明）
 OU-3.9 メッセージ：制約を付けられない（メソッド名・引数名）
+OU-3.10 メッセージ：リストの型を要素にできない（型の名前）
 OU-4 取り出しの誤り
 OU-4.1 `IllegalArgumentException` になる
 OU-4.2 `IllegalStateException` になる（値がない）
@@ -140,6 +153,7 @@ OU-5.5 `acceptsRunName()` が宣言の有無を返す
 OU-5.6 `enumOf` は同じ列挙型に同じインスタンスを返す
 OU-5.7 `sensitive()` と `optional()` は、どちらの順で付けても両方が効く
 OU-5.8 制約は、`optional()`・`sensitive()` のあとも残る
+OU-5.9 `listOf` は同じ要素の型に同じインスタンスを返し、型の名前は `<要素の型の名前>,...`
 OU-6 報告する誤り
 OU-6.1 先に指定された引数の誤りだけを報告する
 OU-6.2 必須の引数の欠落より、指定された引数の誤りを報告する
@@ -270,6 +284,28 @@ extra = [
     ("IN-1.2 IN-2.4.9 IN-3.2 OU-3.2 OU-3.9", "`rejectsMisplacedConstraints`（整数に `matches()`） — 文字列の引数だけに付けられる（メッセージ全体）"),
     ("IN-1.2 IN-2.3 IN-2.6 IN-2.7.1 OU-5.8", "`keepsConstraintsWithOptionalAndSensitive`（定義） — `min(1000).optional().sensitive()` のあとも、制約 `1000 以上` が残り、任意になる"),
     ("IN-1.2 IN-2.3 IN-2.6 IN-2.7.1 IN-3.2 IN-4.14 OU-2.1 OU-2.8 OU-2.9", "`keepsConstraintsWithOptionalAndSensitive`（`pin=12`） — 秘密の値は、制約の誤りのメッセージにも出さない（メッセージ全体）"),
+    ("IN-1.2 IN-2.1 IN-3.14 IN-4.15 IN-5.8 OU-1.1 OU-1.10", "`parsesCommaSeparatedList`（`files=a.txt,b.txt`・`files=a,,b`） — カンマで分けたリストを取り出し、`asMap()` は指定した文字列のまま。空の要素は空文字。リストは変更できない"),
+    ("IN-1.2 IN-2.1 IN-3.14 IN-4.16 IN-5.8 OU-1.10", "`parsesCommaSeparatedList`（`files=`） — 空の値は空のリスト"),
+    ("IN-1.2 IN-2.1 IN-3.2 IN-3.14 IN-4.15 IN-5.8 OU-1.1 OU-1.10", "`convertsEachListElement`（`ids=1,2,3`） — 要素ごとに整数に変換する"),
+    ("IN-1.2 IN-2.1 IN-3.2 IN-3.14 IN-4.7 OU-2.1 OU-2.6", "`convertsEachListElement`（`ids=1,x`） — 変換できない要素があれば、型の名前 `整数,...` つきの解析の誤り（メッセージ全体）"),
+    ("IN-1.2 IN-3.14 IN-5.7.3 IN-5.8 OU-4.1", "`convertsEachListElement`（`getList(\"ids\", STRING)`） — 定義と違う要素の型では取り出せない"),
+    ("IN-1.2 IN-2.2 IN-3.9 IN-3.14 IN-4.6 IN-5.5 IN-5.8 OU-1.2 OU-1.5", "`formatsListDefaultValue`（`modes` を省略） — 省略時の値のリストを返し、`asMap()` は `full,dry-run` と書く"),
+    ("IN-1.2 IN-2.3 IN-3.14 IN-4.6 IN-5.5 IN-5.8 OU-1.3 OU-1.4", "`formatsListDefaultValue`（`tags` を省略） — 省略時の値のないリストは空（`findList`）で、`asMap()` に入らない"),
+    ("IN-1.2 IN-2.1 IN-2.7.4 IN-3.14 IN-4.13 IN-5.8 OU-1.1", "`constrainsListSize`（`files=a,b`） — 要素の数が上限ちょうどなら取り出せる"),
+    ("IN-1.2 IN-2.1 IN-2.7.4 IN-3.14 IN-4.14 IN-4.16 OU-2.1 OU-2.9", "`constrainsListSize`（`files=`） — 要素 0 個は `要素 1 個以上` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.1 IN-2.7.4 IN-3.14 IN-4.14 IN-4.15 OU-2.1 OU-2.9", "`constrainsListSize`（`files=a,b,c`） — 要素 3 個は `要素 2 個以下` に合わない（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.9 IN-3.1 OU-3.2 OU-3.9", "`constrainsListSize`（文字列に `minSize()`） — リストの引数だけに付けられる（メッセージ全体）"),
+    ("IN-3.14 OU-5.9", "`sharesListTypePerElementType`（`listOf(STRING)`） — 同じ要素の型に同じインスタンスを返し、型の名前は `文字列,...`"),
+    ("IN-2.4.11 IN-3.14 OU-3.1 OU-3.10", "`sharesListTypePerElementType`（`listOf(listOf(STRING))`） — リストの型を要素にはできない（メッセージ全体）"),
+    ("IN-1.1 IN-2.1 IN-3.14 IN-4.15 IN-5.1 OU-1.1 OU-1.10", "`sharesListTypePerElementType`（定数 `files`） — `Argument<List<String>>` の定数で定義し、定数で取り出せる"),
+    ("IN-1.3 IN-2.1 IN-3.13 IN-3.14 IN-4.1 OU-7.1 OU-7.2", "`listElementConverterReturningNullIsProgrammingError` — 要素の変換の関数が `null` を返すと、利用者の誤りではなく `IllegalStateException`"),
+    ("IN-1.2 IN-2.1 IN-4.6 IN-9.1 OU-1.11", "`acceptsDryRun`（省略） — `dryRun()` は `false` で、`asMap()` に `dry-run=false`"),
+    ("IN-1.2 IN-2.1 IN-4.1 IN-4.4 IN-9.1 OU-1.11", "`acceptsDryRun`（`dry-run=true`・`dry-run=FALSE`） — 指定どおりの真偽値（大文字と小文字を区別しない）"),
+    ("IN-1.2 IN-2.1 IN-4.7 IN-9.1 OU-2.1 OU-2.6", "`acceptsDryRun`（`dry-run=yes`） — 真偽値でない値は解析の誤り（メッセージ全体）"),
+    ("IN-1.2 IN-2.1 IN-9.2 OU-1.11", "`acceptsDryRun`（宣言なし・省略） — `dryRun()` は `false`"),
+    ("IN-1.2 IN-2.1 IN-4.10 IN-9.2 OU-2.1 OU-2.3", "`acceptsDryRun`（宣言なし・`dry-run=true`） — 未定義の引数（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.10 OU-3.1 OU-3.4", "`reservesDryRun`（`bool(\"dry-run\", ...)`） — 予約した名前は `dryRun(...)` 以外では定義できない"),
+    ("IN-2.4.1 IN-9.1 OU-3.1 OU-3.3", "`reservesDryRun`（`dryRun` を 2 回） — 重複（メッセージ全体）"),
 ]
 mapping = []
 for n, (marks, text) in enumerate(extra, start=63):
@@ -357,7 +393,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。38 メソッドで 106 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
+- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）は、列を分けました。パラメータ化テストは、メソッドごとに 1 列にまとめ、確かめる値は対応表に書いています（すべての値で同じ条件と結果を確かめるため）。46 メソッドで 128 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
 - 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63）、省略時の値ありの形と、その書き方（C64）、`optional()`（C65）、変換できない値（C66）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値を確かめていません。
 - 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C67〜C70 で確かめています。
 - 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C64 で、独自の型（書き方の関数なし・あり）を C73〜C76 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。
@@ -369,6 +405,8 @@ tail = """
   - C27・C28・C47・C49・C51・C53：例外の型だけを確かめ、メッセージを確かめていません。
   - C22・C32・C62：重複のメッセージは「重複」を含むことだけを確かめ、引数名を確かめていません。
 - 値の制約（`min`・`max`・`matches`・`withConstraint`）は、型に変換したあとの値を検査し、合わない値を引数の誤りにします（C91〜C106）。使い方に制約を出すことは【他クラス】`UsagePrinterTest` の `showsConstraints` で、事例の `hello`（`min(1)`）で使い方つきの誤りになることは、事例の `SampleApplicationTest` の `helloRejectsNonPositiveTimes` で確かめています。
+- リストの引数（C107〜C121）は、カンマ区切りの値を要素ごとに変換します。使い方の表示（`<文字列,...>`）は【他クラス】`UsagePrinterTest` の `showsListArgument` で確かめています。
+- 試しに動かす指定（C122〜C128）は、`run-name` と同じく予約した引数です。開始のログと、サブコマンドが受け取ることは【他クラス】`CliLauncherTest` の `dryRunIsPassedToSubcommandAndLogged` で確かめています。
 - 秘密の値（`sensitive()`）は、記録（`asMap()`）と解析の誤りのメッセージに出さないことをここで確かめています。使い方の省略時の値に出さないことは【他クラス】`UsagePrinterTest` の `masksSensitiveDefaultValue` で、開始のログに出さないことは【他クラス】`CliLauncherTest` の `masksSensitiveArgumentsInLogs` で確かめています。
 - このクラスでは ◯ が付かない行：ありません。
 - 解析の誤りのときに使い方を標準エラーに出し、終了コード 8 にすることは、【他クラス】`CliLauncherTest` の `returnsErrorOnInvalidArguments`・`rejectsRunNameNotAcceptedOrInvalid` で確かめています。実行識別名を基盤の `ExecutionContext.RUN_NAME` に束縛することは、【他クラス】`CliLauncherTest` の `returnsWarningAndBindsFunctionIdAndRunName` で確かめています。

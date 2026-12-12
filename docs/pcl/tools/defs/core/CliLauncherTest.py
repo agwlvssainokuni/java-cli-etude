@@ -46,7 +46,7 @@ IN-2.6 Bean 名が PascalCase でない `SubCommand`（`badName`）に当たり�
 IN-2.7 組み込みの `help`
 IN-3 実行するサブコマンド
 IN-3.1 `hello`（テスト用。事例と同じ形。`name`・`times` を受け取る。ファイルを扱わない）
-IN-3.2 `count-lines`（テスト用。事例と同じ形。ファイルを扱う。`run-name` を任意で受け取る）
+IN-3.2 `count-lines`（テスト用。事例と同じ形。ファイルを扱う。`run-name` を任意で受け取る。`dry-run` を宣言する）
 IN-3.3 `warn`（テスト用。警告を返す。`run-name` を任意で受け取る）
 IN-3.4 `fail-hard`（テスト用。例外を投げる。引数の仕様は既定（引数なし））
 IN-3.5 `share`（テスト用。共用領域 `exchange` に書き、`other` の領域へ copy する）
@@ -67,6 +67,10 @@ IN-5.1 受け取るサブコマンドに、正しい値を指定
 IN-5.2 受け取るサブコマンドで省略
 IN-5.3 受け取るサブコマンドに、不正な値（`a/b`・空）
 IN-5.4 受け取らないサブコマンドに指定
+IN-9 試しに動かす指定（`dry-run`）
+IN-9.1 宣言したサブコマンドに `dry-run=true`
+IN-9.2 宣言したサブコマンドで省略
+IN-9.3 宣言していないサブコマンドに指定
 IN-6 ファイルの状態（`count-lines`）
 IN-6.1 機能ID 領域に、行のある入力ファイルがある
 IN-6.2 機能ID 領域に、空の入力ファイルがある
@@ -106,6 +110,7 @@ OU-2.11 サブコマンドを 1 回だけ実行する（挨拶と開始のログ
 OU-2.12 プログラムの誤りとして異常終了を記録する（「解釈できません」と使い方を出さない）
 OU-2.13 開始のログで、秘密の値を `***` にする（値を出力・ログのどこにも出さない）
 OU-2.14 予約した名前の Bean（`Help`）を実行しない
+OU-2.15 開始のログを「サブコマンドを開始します（dry-run）」にし、引数に `dry-run=true` を出す（省略時は `dry-run=false`）
 OU-3 標準エラー
 OU-3.1 サブコマンドを指定するよう求める
 OU-3.2 サブコマンドの一覧（`SubCommand` の Bean で、Bean 名が PascalCase のものだけ）
@@ -135,6 +140,7 @@ OU-5.7 実行中は一時領域に書ける
 OU-5.8 終了後に一時領域が残らない（窓口が閉じられる）
 OU-5.9 `output` を指定した文字コードで書く
 OU-5.10 設定したサブパスの下に一時領域を作る（既定の `temp` には作らない）
+OU-5.11 `dry-run=true` なら `output` に書かない（サブコマンドが `context.dryRun()` を受け取る）
 """)
 base = "IN-1.1 IN-1.5 IN-2.2"
 B = "IN-1.1 IN-1.5 IN-2.2"
@@ -186,7 +192,7 @@ entries = [
     ("IN-1.1 IN-1.5 IN-2.4 IN-2.6 OU-1.3 OU-3.3", "`excludesSubCommandBeanWithNonPascalCaseName`（`badName`） — kebab-case でないので解決せず、不明なサブコマンド"),
     ("IN-1.1 IN-1.5 IN-2.6 OU-1.3 OU-3.3", "`excludesSubCommandBeanWithNonPascalCaseName`（`badname`） — Bean 名 `Badname` を探すので `badName` に届かず、不明なサブコマンド"),
     (f"{B} IN-3.1 IN-4.6 OU-1.3 OU-2.5 OU-2.8 OU-3.6", "`helloReturnsErrorOnNonPositiveTimes`（`hello times=0`） — サブコマンドが `ERROR` を返して 8、挨拶は出さず、誤りを標準エラーに出し、終了のログに `ERROR(8)`"),
-    ("IN-1.1 IN-2.2 IN-3.1 IN-4.1 IN-7.2 OU-1.1 OU-2.1", "`runsWithSingleApplicationClass`（`hello name=single`） — 構成クラス 1 つを渡す `CliLauncher.run(Class<?>, ...)` で起動して 0"),
+    ("IN-1.1 IN-2.2 IN-3.3 IN-7.2 OU-1.2 OU-4.1", "`runsWithSingleApplicationClass`（`warn`） — 構成クラス 1 つを渡す `CliLauncher.run(Class<?>, ...)` で起動して 4。`CliTester` は構成クラスの配列の形で起動するので、`CliLauncher` を直接呼び、出力の代わりに記録（機能ID）で確かめる。0"),
     ("IN-1.5 IN-1.13 IN-2.2 IN-3.1 OU-1.3 OU-2.4 OU-2.5", "`failsToStartWhenOnlyBaseDirectoryIsOmitted` — 機能ID 領域はあるが基底ディレクトリがない設定では、起動に失敗して 8、サブコマンドは実行されない"),
     ("IN-1.1 IN-2.2 IN-3.1 IN-4.1 IN-7.3 OU-1.1 OU-2.1 OU-2.11", "`runsOnceEvenWhenCorePackagesAreScanned`（`hello name=scan`） — 仕組みのパッケージまでスキャンしても、挨拶と開始のログは 1 回だけで 0"),
     (f"{B} IN-3.8 IN-4.1 OU-1.3 OU-2.10 OU-2.12", "`returnsErrorWithoutUsageWhenConverterReturnsNull`（`null-type v=x`） — 変換の関数が `null` を返すと、使い方を出さず異常終了として記録し 8"),
@@ -199,6 +205,9 @@ entries = [
     ("IN-1.1 IN-1.5 IN-2.7 IN-3.10 IN-8.1 OU-1.1 OU-2.14 OU-3.7", "`helpIsReservedForBuiltIn`（`help`） — Bean 名 `Help` のサブコマンドがあっても組み込みの `help` が動き、一覧の `help` の行は 1 つ"),
     ("IN-1.1 IN-1.5 IN-2.7 IN-3.10 IN-8.5 OU-1.1 OU-2.14 OU-3.7", "`helpIsReservedForBuiltIn`（`help help`） — 予約した名前を指定すると、全体の使い方を出して 0"),
     (f"{B} IN-3.9 IN-4.1 OU-1.1 OU-2.13 OU-4.7", "`masksSensitiveArgumentsInLogs`（`secret user=u token=t0k3n`） — 開始のログは `token=***` で、値はどこにも出ない。サブコマンドは値をそのまま受け取る"),
+    (f"{B} IN-3.2 IN-4.1 IN-6.1 IN-6.7 IN-9.1 OU-1.1 OU-2.15 OU-5.11", "`dryRunIsPassedToSubcommandAndLogged`（`dry-run=true`） — 開始のログに（dry-run）と `dry-run=true` を出し、`output` には書かない"),
+    (f"{B} IN-3.2 IN-4.1 IN-6.1 IN-6.7 IN-9.2 OU-2.15 OU-5.1", "`dryRunIsPassedToSubcommandAndLogged`（省略） — 開始のログは `dry-run=false` で、`output` に書く"),
+    (f"{B} IN-3.1 IN-9.3 OU-1.3 OU-3.4", "`dryRunIsPassedToSubcommandAndLogged`（`hello dry-run=true`） — 宣言していないサブコマンドでは、未定義の引数として 8"),
 ]
 # IN-7 の行がない列は、構成クラスの配列で起動する（run(...)・runWithoutFileSpace(...)）
 cols = {f"C{n:02d}": set(m.split()) | ({"IN-7.1"} if "IN-7." not in m else set()) for n, (m, _) in enumerate(entries, start=1)}
@@ -212,10 +221,10 @@ head = """
 
 コマンドラインの引数から `CliLauncher` で Spring Boot を実際に起動し、サブコマンドの解決・引数の検証・実行・終了コード（正常 0、警告 4、異常 8）までを通しで確かめます。行は大項目（太字）と詳細項目（└）の階層に分け、◯ は詳細項目にだけ付けます。テストの前提は次のとおりです。
 
-- `run(...)` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1・IN-1.5）を付けて、`CliLauncher.run(...)` を呼びます。`runWithoutFileSpace(...)` は設定を付けません（仕組みには基底ディレクトリの既定値がありません）。
+- 実行には、仕組みが配るテストの道具 `CliTester` を使います。`cli()` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1・IN-1.5）を付けた道具です。`cliWithoutFileSpace()` は設定を付けません（仕組みには基底ディレクトリの既定値がありません）。`capture(...)` は、その実行の終了コードと標準出力・標準エラーを返します。
 - アプリケーションの代わりに、自動構成だけを有効にした `TestApplication`（`@SpringBootConfiguration`・`@EnableAutoConfiguration`）を使います。仕組みの Bean は、利用側と同じく自動構成で登録されます。起動の形を確かめる列（IN-7.2・IN-7.3）は、テスト用のサブコマンドを `@Import` した `ProbeApplication`・`ScanningApplication`（`@SpringBootApplication(scanBasePackages = "cherry.cli.core")`）を使います。
 - テスト用のサブコマンドを、コンポーネントスキャンの対象にならない構成クラス `ProbeCommands` で足しています。`hello`・`count-lines` は、事例（`examples/cli-sample`）のサブコマンドと同じ形のテスト用の実装です（仕組みのテストが事例に依存しないため）。`warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外を投げます。`temp` は、一時領域にファイルを書き、書けたことを記録します（`fail=true` なら、そのあとで例外を投げます。`observedTempRoot` を設定すると、実行中にそのディレクトリの中身の数も記録します）。`share` は、共用領域 `exchange` に `a.txt` を書き、それを機能ID `other` の領域へ copy します。`throw-error` は `Error`（`AssertionError`）を投げます。`null-type` は、引数の型の変換の関数が `null` を返します。`secret` は、秘密の値 `token` を受け取って記録します。`Help` は、予約した名前に当たる Bean で、呼ばれないことを確かめるために置いています。`NotCommand` は `SubCommand` でない Bean で、`badName` は Bean 名が PascalCase でない `SubCommand` です。
-- 標準出力・標準エラー・ログは `OutputCaptureExtension` で取ります。取った出力はテストメソッドの中で積み重なるので、1 つのメソッドで複数回実行するテストは、`capture(...)` で実行の前後の差分を取り、その実行の出力だけを確かめます。ログは標準出力に出ます。
+- ログは標準出力に出ます。`CliTester` は実行ごとに出力を取るので、1 つのメソッドで複数回実行しても、その実行の出力だけを確かめられます。
 - 共用領域と許可ルールのテストは、`sharedSpaceConfig(...)` で機能ID 領域 `share`・`other` と共用領域 `exchange` を置き、使ってよい機能ID と許可ルールを変えて実行します。
 """
 tail = """
@@ -225,7 +234,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。33 メソッドで 60 列です。標準出力・標準エラー・ログは、`capture(...)` でその実行の出力だけを取って確かめています。
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。34 メソッドで 63 列です。
 - 窓口を閉じること（OU-5.8）は、一時領域のルート（基底ディレクトリの `temp`）の中に、払い出された一時領域が残っていないことで確かめています。実行中に一時領域へ書けたこと（OU-5.7）も確かめているので、「一時領域を作らなかったので残っていない」という見落としはありません。
 - 文字コード（C32・C33）は、`U+0A0A`（UTF-16BE で `0x0A 0x0A`）を使い、読む文字コードで行数が変わることで、`encoding` が入力に効くことを確かめています。
 - 開始・終了のログ（OU-2.7・OU-2.8）は、INFO で出ます（このテストは `application.yml` を持たず、Spring Boot の既定のログのレベル INFO で動きます）。事例の `application.yml` の設定で出ることは、事例の `SampleApplicationTest` で確かめています。

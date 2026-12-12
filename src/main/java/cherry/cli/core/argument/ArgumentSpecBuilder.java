@@ -21,7 +21,9 @@ import java.nio.charset.Charset;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -41,11 +43,14 @@ public final class ArgumentSpecBuilder {
      * @param argument 引数の定義
      * @return このビルダー
      * @throws IllegalArgumentException 同じ名前の引数が既にある場合、{@value ArgumentSpec#RUN_NAME} を
-     *     {@link #runName(String)} 以外で加えた場合
+     *     {@link #runName(String)} 以外で加えた場合、{@value ArgumentSpec#DRY_RUN} を {@link #dryRun(String)} 以外で加えた場合
      */
     public ArgumentSpecBuilder add(Argument<?> argument) {
         if (argument.name().equals(ArgumentSpec.RUN_NAME) && argument.type() != ArgumentSpec.RUN_NAME_TYPE) {
             throw new IllegalArgumentException(ArgumentSpec.RUN_NAME + " は実行識別名のために予約しています。runName(...) で宣言してください");
+        }
+        if (argument.name().equals(ArgumentSpec.DRY_RUN) && argument.type() != ArgumentType.DRY_RUN_FLAG) {
+            throw new IllegalArgumentException(ArgumentSpec.DRY_RUN + " は試しに動かす指定のために予約しています。dryRun(...) で宣言してください");
         }
         if (arguments.putIfAbsent(argument.name(), argument) != null) {
             throw new IllegalArgumentException("引数名が重複しています: " + argument.name());
@@ -79,6 +84,21 @@ public final class ArgumentSpecBuilder {
      */
     public <T> ArgumentSpecBuilder argument(String name, ArgumentType<T> type, T defaultValue, String description) {
         return add(Argument.optional(name, type, defaultValue, description));
+    }
+
+    /**
+     * 試しに動かす指定（{@code dry-run=true}）を受け取ると宣言する。任意の引数で、省略時は {@code false}。
+     *
+     * <p>値は {@link cherry.cli.core.CommandContext#dryRun()} で取り出す。{@code true} のとき、サブコマンドは書き込みなどの
+     * 副作用を起こさずに、何をするかだけを確かめる（何をしないかは、サブコマンドが決める）。
+     * 開始のログは「サブコマンドを開始します（dry-run）」になる。
+     *
+     * @param description 説明
+     * @return このビルダー
+     * @throws IllegalArgumentException 既に宣言している場合
+     */
+    public ArgumentSpecBuilder dryRun(String description) {
+        return add(Argument.optional(ArgumentSpec.DRY_RUN, ArgumentType.DRY_RUN_FLAG, Boolean.FALSE, description));
     }
 
     /**
@@ -162,6 +182,38 @@ public final class ArgumentSpecBuilder {
         }
         return replaceLast(constrain(argument, "形 " + regex,
                 value -> pattern.matcher((String) value).matches()));
+    }
+
+    /**
+     * 直前に加えたリストの引数に、要素の数の下限（その数を含む）を付ける。要素が少ない値は、引数の誤りになる。
+     *
+     * @param minimum 要素の数の下限
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数がリストでない場合
+     * @throws IllegalArgumentException 省略時の値の要素が少ない場合
+     */
+    public ArgumentSpecBuilder minSize(int minimum) {
+        return constrainList("minSize()", "要素 " + minimum + " 個以上", size -> size >= minimum);
+    }
+
+    /**
+     * 直前に加えたリストの引数に、要素の数の上限（その数を含む）を付ける。要素が多い値は、引数の誤りになる。
+     *
+     * @param maximum 要素の数の上限
+     * @return このビルダー
+     * @throws IllegalStateException 直前に引数を加えていない場合、直前の引数がリストでない場合
+     * @throws IllegalArgumentException 省略時の値の要素が多い場合
+     */
+    public ArgumentSpecBuilder maxSize(int maximum) {
+        return constrainList("maxSize()", "要素 " + maximum + " 個以下", size -> size <= maximum);
+    }
+
+    private ArgumentSpecBuilder constrainList(String method, String description, IntPredicate test) {
+        Argument<?> argument = lastFor(method);
+        if (!argument.type().isList()) {
+            throw new IllegalStateException(method + " はリストの引数だけに付けられます: " + argument.name());
+        }
+        return replaceLast(constrain(argument, description, value -> test.test(((List<?>) value).size())));
     }
 
     private ArgumentSpecBuilder constrainNumber(String method, String description, Predicate<BigDecimal> test) {
@@ -421,6 +473,33 @@ public final class ArgumentSpecBuilder {
     public <E extends Enum<E>> ArgumentSpecBuilder enumeration(
             String name, Class<E> enumType, E defaultValue, String description) {
         return argument(name, ArgumentType.enumOf(enumType), defaultValue, description);
+    }
+
+    /**
+     * 必須のリストの引数を加える（{@link ArgumentType#listOf}。値は要素をカンマ区切りで書く）。
+     *
+     * @param <E> 要素の型
+     * @param name 引数名
+     * @param element 要素の型
+     * @param description 説明
+     * @return このビルダー
+     */
+    public <E> ArgumentSpecBuilder list(String name, ArgumentType<E> element, String description) {
+        return argument(name, ArgumentType.listOf(element), description);
+    }
+
+    /**
+     * 任意のリストの引数（省略時は {@code defaultValue}）を加える（{@link ArgumentType#listOf}）。
+     *
+     * @param <E> 要素の型
+     * @param name 引数名
+     * @param element 要素の型
+     * @param defaultValue 省略時の値
+     * @param description 説明
+     * @return このビルダー
+     */
+    public <E> ArgumentSpecBuilder list(String name, ArgumentType<E> element, List<E> defaultValue, String description) {
+        return argument(name, ArgumentType.listOf(element), List.copyOf(defaultValue), description);
     }
 
     /**

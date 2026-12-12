@@ -8,6 +8,6 @@
 
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
-| 通しの動き | [SampleApplicationTest](SampleApplicationTest.md) | 事例のサブコマンド（`hello`・`count-lines`）の動き | 11 | 23 / 18 |
+| 通しの動き | [SampleApplicationTest](SampleApplicationTest.md) | 事例のサブコマンド（`hello`・`count-lines`）の動き | 12 | 24 / 20 |
 | 設定 | [ApplicationYmlTest](ApplicationYmlTest.md) | 事例の `application.yml` の既定値 | 6 | 9 / 7 |
 | 静的検査 | [ArchitectureTest](ArchitectureTest.md) | 基盤と仕組みが配る ArchUnit のルール | 2 | 9 / 3 |

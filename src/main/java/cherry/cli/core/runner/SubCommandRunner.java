@@ -24,6 +24,7 @@ import cherry.filespace.ExecutionContext;
 import cherry.filespace.FileSpaceManager;
 import cherry.filespace.FileSpaces;
 import java.io.PrintStream;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -49,6 +50,9 @@ import org.springframework.boot.ExitCodeGenerator;
  * サブコマンド名がない、該当する Bean がない、引数が仕様に合わない場合は、使い方（{@link UsagePrinter}）を標準エラーに出して
  * {@link ExitStatus#ERROR} にする。実行中の例外は記録して {@link ExitStatus#ERROR} にする。
  *
+ * <p>実行中に中断（Ctrl+C・SIGTERM）を受け取ると、サブコマンドに中断を要求し（{@link cherry.cli.core.CommandContext#isCancelled()}・
+ * 割り込み）、終わるのを待ってから（上限は {@code cli.shutdown.grace-period}）、終了コード {@link ExitStatus#ERROR} で JVM を止める。
+ *
  * <p>開始のログには引数（秘密の値は伏せる）を、終了のログには終了状態・終了コード・経過時間を出す。
  *
  * <p>組み込みのサブコマンド {@code help} は、使い方を標準出力に出して {@link ExitStatus#NORMAL} にする
@@ -62,6 +66,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
 
     private final SubCommandRegistry registry;
     private final FileSpaces fileSpaces;
+    private final Duration gracePeriod;
     private ExitStatus exitStatus = ExitStatus.ERROR;
 
     /**
@@ -69,10 +74,12 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      *
      * @param registry サブコマンドの台帳
      * @param fileSpaces ファイル領域
+     * @param gracePeriod 中断を受け取ってから、サブコマンドが終わるのを待つ時間の上限
      */
-    SubCommandRunner(SubCommandRegistry registry, FileSpaces fileSpaces) {
+    SubCommandRunner(SubCommandRegistry registry, FileSpaces fileSpaces, Duration gracePeriod) {
         this.registry = registry;
         this.fileSpaces = fileSpaces;
+        this.gracePeriod = gracePeriod;
     }
 
     @Override
@@ -120,17 +127,65 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             return ExitStatus.ERROR;
         }
 
-        log.info("サブコマンドを開始します: {} {}", name, arguments.asMap());
+        log.info("サブコマンドを開始します{}: {} {}", arguments.dryRun() ? "（dry-run）" : "", name, arguments.asMap());
         long started = System.nanoTime();
-        ExitStatus status;
+        Cancellation cancellation = new Cancellation(Thread.currentThread());
+        Thread hook = new Thread(() -> onShutdown(name, cancellation), "cli-shutdown");
+        Runtime.getRuntime().addShutdownHook(hook);
+        ExitStatus status = ExitStatus.ERROR;
         try {
-            status = run(name, command, arguments);
-        } catch (Exception e) {
-            log.error("サブコマンドが失敗しました: {}", name, e);
-            status = ExitStatus.ERROR;
+            try {
+                status = run(name, command, arguments, cancellation);
+            } catch (Exception e) {
+                if (cancellation.isRequested()) {
+                    log.warn("サブコマンドが中断で例外を投げました: {}", name, e);
+                } else {
+                    log.error("サブコマンドが失敗しました: {}", name, e);
+                }
+                status = ExitStatus.ERROR;
+            }
+            if (cancellation.isRequested()) {
+                log.warn("サブコマンドが中断されました: {}", name);
+                status = ExitStatus.ERROR;
+            }
+            log.info("サブコマンドを終了します: {} {}({}) {}", name, status, status.code(), elapsed(started));
+        } finally {
+            // Error で抜けたときも、終わったことを知らせてフックを外す（外さないと、JVM の終了時にフックが待ってしまう）
+            cancellation.finish(status);
+            if (!cancellation.isRequested()) {
+                try {
+                    Runtime.getRuntime().removeShutdownHook(hook);
+                } catch (IllegalStateException e) {
+                    // 終わった直後にシャットダウンが始まった。フックが、この終了状態で JVM を止める
+                }
+            }
         }
-        log.info("サブコマンドを終了します: {} {}({}) {}", name, status, status.code(), elapsed(started));
         return status;
+    }
+
+    /**
+     * シャットダウンフック：中断（Ctrl+C・SIGTERM）を受け取ったら、サブコマンドに中断を要求し、終わるのを待ってから
+     * JVM を止める。シャットダウンの最中は {@link System#exit} を呼べないので、{@link Runtime#halt} で終了コードを決める。
+     *
+     * @param name サブコマンド名
+     * @param cancellation 中断の要求
+     */
+    private void onShutdown(String name, Cancellation cancellation) {
+        if (!cancellation.request()) {
+            // 中断より先にサブコマンドが終わっていた
+            ExitStatus status = cancellation.status();
+            Runtime.getRuntime().halt(status == null ? ExitStatus.ERROR.code() : status.code());
+            return;
+        }
+        log.warn("中断を受け取りました。サブコマンドが終わるのを待ちます（上限 {}）: {}", gracePeriod, name);
+        try {
+            if (!cancellation.awaitFinish(gracePeriod)) {
+                log.error("サブコマンドが {} 以内に終わらなかったので、打ち切ります: {}", gracePeriod, name);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        Runtime.getRuntime().halt(ExitStatus.ERROR.code());
     }
 
     /**
@@ -177,7 +232,8 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      * <p>束縛の中でファイル操作の窓口を try-with-resources で開き、
      * それを持つ {@link cherry.cli.core.CommandContext} を組み立てて渡す。窓口はサブコマンドの終了時に閉じる（一時領域も消える）。
      */
-    private ExitStatus run(String name, SubCommand command, Arguments arguments) throws Exception {
+    private ExitStatus run(String name, SubCommand command, Arguments arguments, Cancellation cancellation)
+            throws Exception {
         ScopedValue.Carrier carrier = ScopedValue.where(ExecutionContext.FUNCTION_ID, name);
         Optional<String> runName = arguments.runName();
         if (runName.isPresent()) {
@@ -185,7 +241,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         }
         return carrier.call(() -> {
             try (FileSpaceManager manager = fileSpaces.openManager()) {
-                return command.execute(new DefaultCommandContext(name, arguments, manager));
+                return command.execute(new DefaultCommandContext(name, arguments, manager, cancellation));
             }
         });
     }

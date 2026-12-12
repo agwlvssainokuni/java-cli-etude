@@ -29,7 +29,14 @@ import cherry.filespace.FileSpaceManager;
  * @param name サブコマンド名
  * @param arguments 解析した引数
  * @param fileSpaceManager ファイル操作の窓口
+ * @param cancellation 中断の要求
  */
-record DefaultCommandContext(String name, Arguments arguments, FileSpaceManager fileSpaceManager)
+record DefaultCommandContext(
+        String name, Arguments arguments, FileSpaceManager fileSpaceManager, Cancellation cancellation)
         implements CommandContext {
+
+    @Override
+    public boolean isCancelled() {
+        return cancellation.isRequested();
+    }
 }

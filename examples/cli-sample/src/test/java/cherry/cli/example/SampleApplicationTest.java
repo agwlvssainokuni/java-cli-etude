@@ -128,4 +128,16 @@ class SampleApplicationTest {
                 "count-lines", "file=in.txt", "output=out.txt", "run-name=run-1").exitCode()).isZero();
         assertThat(Files.readString(run1.resolve("out.txt"), StandardCharsets.UTF_8)).isEqualTo("2\n");
     }
+
+    @Test
+    void countLinesDryRunDoesNotWrite() throws IOException {
+        Path own = Files.createDirectories(baseDir.resolve("functions/count-lines"));
+        Files.writeString(own.resolve("in.txt"), "a\nb\n");
+
+        CliResult result = cli().run("count-lines", "file=in.txt", "output=out.txt", "dry-run=true");
+        assertThat(result.exitCode()).isZero();
+        assertThat(result.out().lines()).contains("2", "dry-run のため書きません: out.txt");
+        assertThat(result.out()).contains("サブコマンドを開始します（dry-run）: count-lines");
+        assertThat(own.resolve("out.txt")).doesNotExist();
+    }
 }

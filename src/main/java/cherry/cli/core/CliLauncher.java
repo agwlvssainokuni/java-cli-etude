@@ -16,6 +16,7 @@
 
 package cherry.cli.core;
 
+import java.util.Map;
 import org.springframework.boot.SpringApplication;
 
 /**
@@ -40,6 +41,8 @@ import org.springframework.boot.SpringApplication;
  * <p>サブコマンドの実行は仕組み（自動構成が登録する Runner）が行い、終了コード（{@link ExitStatus}）は
  * {@link SpringApplication#exit} を通して返す。コンテキストの起動自体に失敗した場合（設定の誤りなど）は
  * {@link ExitStatus#ERROR} の終了コードを返す。
+ *
+ * <p>中断（Ctrl+C・SIGTERM）は仕組みが扱うので、Spring のシャットダウンフックは登録しない。
  */
 public final class CliLauncher {
 
@@ -66,7 +69,13 @@ public final class CliLauncher {
      */
     public static int run(Class<?>[] sources, String... args) {
         try {
-            return SpringApplication.exit(SpringApplication.run(sources, args));
+            SpringApplication application = new SpringApplication(sources);
+            // 中断（Ctrl+C・SIGTERM）は仕組みの Runner が扱う。Spring の終了の処理（コンテキストやログを閉じる）が
+            // 実行中のサブコマンドと並行に走らないよう、Spring のシャットダウンフックは登録しない
+            application.setRegisterShutdownHook(false);
+            // ログを止めるシャットダウンの処理も登録しない（中断のログを最後まで出すため）。利用側の設定で上書きできる
+            application.setDefaultProperties(Map.of("logging.register-shutdown-hook", "false"));
+            return SpringApplication.exit(application.run(args));
         } catch (RuntimeException e) {
             // 起動の失敗は Spring Boot が記録する（FailureAnalyzer の報告を含む）
             return ExitStatus.ERROR.code();

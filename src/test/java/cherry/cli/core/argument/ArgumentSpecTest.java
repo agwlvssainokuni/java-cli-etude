@@ -543,4 +543,97 @@ class ArgumentSpecTest {
                 .isInstanceOf(ArgumentException.class)
                 .hasMessage("引数 pin の値が条件（1000 以上）に合いません（秘密の値のため表示しない）");
     }
+
+    @Test
+    void parsesCommaSeparatedList() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().list("files", ArgumentType.STRING, "ファイル").build();
+        Arguments args = spec.parse(List.of("files=a.txt,b.txt"));
+        assertThat(args.getList("files", ArgumentType.STRING)).containsExactly("a.txt", "b.txt");
+        assertThat(args.asMap()).containsEntry("files", "a.txt,b.txt");
+        // 空の値は空のリスト、空の要素は空文字
+        assertThat(spec.parse(List.of("files=")).getList("files", ArgumentType.STRING)).isEmpty();
+        assertThat(spec.parse(List.of("files=a,,b")).getList("files", ArgumentType.STRING)).containsExactly("a", "", "b");
+        assertThatThrownBy(() -> args.getList("files", ArgumentType.STRING).add("c"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void convertsEachListElement() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().list("ids", ArgumentType.INTEGER, "番号").build();
+        assertThat(spec.parse(List.of("ids=1,2,3")).getList("ids", ArgumentType.INTEGER)).containsExactly(1, 2, 3);
+        assertThatThrownBy(() -> spec.parse(List.of("ids=1,x")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 ids の値を 整数,... として解釈できません: 1,x");
+        // 定義と違う要素の型では取り出せない
+        assertThatThrownBy(() -> spec.parse(List.of("ids=1")).getList("ids", ArgumentType.STRING))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void formatsListDefaultValue() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder()
+                .list("modes", ArgumentType.enumOf(Mode.class), List.of(Mode.FULL, Mode.DRY_RUN), "モード")
+                .list("tags", ArgumentType.STRING, "タグ").optional()
+                .build();
+        Arguments args = spec.parse(List.of());
+        assertThat(args.getList("modes", ArgumentType.enumOf(Mode.class))).containsExactly(Mode.FULL, Mode.DRY_RUN);
+        assertThat(args.asMap()).containsEntry("modes", "full,dry-run").doesNotContainKey("tags");
+        assertThat(args.findList("tags", ArgumentType.STRING)).isEmpty();
+    }
+
+    @Test
+    void constrainsListSize() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().list("files", ArgumentType.STRING, "ファイル").minSize(1).maxSize(2).build();
+        assertThat(spec.parse(List.of("files=a,b")).getList("files", ArgumentType.STRING)).hasSize(2);
+        assertThatThrownBy(() -> spec.parse(List.of("files=")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 files の値が条件（要素 1 個以上）に合いません: ");
+        assertThatThrownBy(() -> spec.parse(List.of("files=a,b,c")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 files の値が条件（要素 2 個以下）に合いません: a,b,c");
+        assertThatThrownBy(() -> ArgumentSpec.builder().string("s", "").minSize(1))
+                .isInstanceOf(IllegalStateException.class).hasMessage("minSize() はリストの引数だけに付けられます: s");
+    }
+
+    @Test
+    void sharesListTypePerElementType() throws ArgumentException {
+        assertThat(ArgumentType.listOf(ArgumentType.STRING)).isSameAs(ArgumentType.listOf(ArgumentType.STRING));
+        assertThat(ArgumentType.listOf(ArgumentType.STRING).displayName()).isEqualTo("文字列,...");
+        assertThatThrownBy(() -> ArgumentType.listOf(ArgumentType.listOf(ArgumentType.STRING)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("リストの型を要素にはできません: 文字列,...");
+        // 定数で定義して、定数で取り出せる
+        Argument<List<String>> files = Argument.required("files", ArgumentType.listOf(ArgumentType.STRING), "ファイル");
+        assertThat(ArgumentSpec.builder().add(files).build().parse(List.of("files=x,y")).get(files)).containsExactly("x", "y");
+    }
+
+    @Test
+    void listElementConverterReturningNullIsProgrammingError() {
+        ArgumentType<String> broken = ArgumentType.of("壊れた型", _ -> null);
+        ArgumentSpec spec = ArgumentSpec.builder().list("v", broken, "値").build();
+        assertThatThrownBy(() -> spec.parse(List.of("v=x")))
+                .isInstanceOf(IllegalStateException.class).isNotInstanceOf(ArgumentException.class)
+                .hasMessage("引数 v の値を変換できません")
+                .cause().hasMessage("型 壊れた型 の変換の関数が null を返しました（null を返してはならない）");
+    }
+
+    @Test
+    void acceptsDryRun() throws ArgumentException {
+        ArgumentSpec spec = ArgumentSpec.builder().string("file", "入力").dryRun("試しに動かす").build();
+        assertThat(spec.parse(List.of("file=a")).dryRun()).isFalse();
+        assertThat(spec.parse(List.of("file=a")).asMap()).containsEntry("dry-run", "false");
+        assertThat(spec.parse(List.of("file=a", "dry-run=true")).dryRun()).isTrue();
+        assertThat(spec.parse(List.of("file=a", "dry-run=FALSE")).dryRun()).isFalse();
+        assertThatThrownBy(() -> spec.parse(List.of("file=a", "dry-run=yes")))
+                .isInstanceOf(ArgumentException.class).hasMessage("引数 dry-run の値を true|false として解釈できません: yes");
+
+        ArgumentSpec none = ArgumentSpec.builder().string("file", "入力").build();
+        assertThat(none.parse(List.of("file=a")).dryRun()).isFalse();
+        assertThatThrownBy(() -> none.parse(List.of("file=a", "dry-run=true")))
+                .isInstanceOf(ArgumentException.class).hasMessage("未定義の引数です: dry-run");
+    }
+
+    @Test
+    void reservesDryRun() {
+        assertThatThrownBy(() -> ArgumentSpec.builder().bool("dry-run", "x"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("予約").hasMessageContaining("dryRun(...)");
+        assertThatThrownBy(() -> ArgumentSpec.builder().dryRun("a").dryRun("b"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("引数名が重複しています: dry-run");
+    }
 }
