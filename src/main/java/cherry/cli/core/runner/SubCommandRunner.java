@@ -85,7 +85,7 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
      * @param nonOptionArgs Spring Boot の non-option 引数（サブコマンド名と、その引数）
      * @return 終了状態
      */
-    ExitStatus execute(List<String> nonOptionArgs) {
+    private ExitStatus execute(List<String> nonOptionArgs) {
         PrintStream err = System.err;
         UsagePrinter usage = new UsagePrinter(err);
         if (nonOptionArgs.isEmpty()) {

@@ -64,7 +64,7 @@ public class FileSpacesConfiguration {
     }
 
     /** CLI の設定から、基盤の設定を組み立てる。基底ディレクトリは基盤が必須とする {@code app} の 1 つだけ。 */
-    static FileSpacesConfig toFileSpacesConfig(FileSpaceProperties properties, String baseDirectory) {
+    private static FileSpacesConfig toFileSpacesConfig(FileSpaceProperties properties, String baseDirectory) {
         String app = FileSpacesConfig.APP_BASE_DIRECTORY;
         List<SpaceDefinition> spaces = new ArrayList<>();
         for (Map.Entry<String, String> space : new TreeMap<>(properties.spaces()).entrySet()) {

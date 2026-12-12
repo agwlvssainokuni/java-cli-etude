@@ -19,7 +19,6 @@ package cherry.cli.core.runner;
 import cherry.cli.core.CommandContext;
 import cherry.cli.core.argument.Arguments;
 import cherry.filespace.FileSpaceManager;
-import java.util.Optional;
 
 /**
  * {@link CommandContext} の実装。
@@ -33,9 +32,4 @@ import java.util.Optional;
  */
 record DefaultCommandContext(String name, Arguments arguments, FileSpaceManager fileSpaceManager)
         implements CommandContext {
-
-    @Override
-    public Optional<String> runName() {
-        return arguments.runName();
-    }
 }

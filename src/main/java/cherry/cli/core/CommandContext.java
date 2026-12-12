@@ -43,10 +43,13 @@ public interface CommandContext {
      *
      * <p>引数の仕様で {@link ArgumentSpecBuilder#runName(String)} を宣言したサブコマンドが、
      * {@code run-name=...} で受け取る。指定があれば、実行中は基盤の {@code ExecutionContext.RUN_NAME} に束縛している。
+     * {@code arguments().runName()} と同じ。
      *
      * @return 実行識別名。受け取らない、または省略された場合は空
      */
-    Optional<String> runName();
+    default Optional<String> runName() {
+        return arguments().runName();
+    }
 
     /**
      * ファイル操作の窓口を返す。
