@@ -497,7 +497,7 @@ cherry.cli.core.runner.SubCommandRunnerConfiguration
 - `RunSpaceProperties(String functionId, String runName, String subPath)`
 - `TransferProperties(String from, String to, @DefaultValue List<TransferAction> actions)`（`List.copyOf`）
 
-`@DefaultValue` の付いた対応・リストは、指定しなければ空。
+`@DefaultValue` の付いた対応・リストは、指定しなければ空。ただし、共用領域の `function-ids` を書かずに空にすると、基盤の設定の検査（`共用領域 <ID> の使ってよい機能ID が空です`）で起動に失敗する（8）。
 
 | プロパティ | 型・既定 | 内容 |
 |---|---|---|

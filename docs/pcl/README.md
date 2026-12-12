@@ -19,8 +19,8 @@ CLI の仕組み（このリポジトリのルートのビルド）のテスト�
 
 | 分野 | PCL | 内容 | 列 | 行（IN / OU） |
 |---|---|---|---:|---:|
-| 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 63 | 76 / 50 |
-| 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 132 | 90 / 56 |
+| 通しの動き | [CliLauncherTest](CliLauncherTest.md) | 起動から終了コードまでの通しの動き | 64 | 77 / 50 |
+| 引数 | [ArgumentSpecTest](ArgumentSpecTest.md) | 引数の仕様・解析・取り出し・省略時の値の書き方 | 134 | 91 / 57 |
 | 使い方 | [UsagePrinterTest](UsagePrinterTest.md) | 使い方の出力 | 6 | 19 / 13 |
 | サブコマンドの解決 | [SubCommandNamesTest](SubCommandNamesTest.md) | サブコマンド名と Bean 名の変換 | 3 | 27 / 6 |
 | 静的検査 | [FileAccessArchTest](FileAccessArchTest.md) | ファイル API の直接の使用の禁止 | 1 | 11 / 3 |

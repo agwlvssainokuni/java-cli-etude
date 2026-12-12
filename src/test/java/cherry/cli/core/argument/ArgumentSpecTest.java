@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.PatternSyntaxException;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -659,5 +660,14 @@ class ArgumentSpecTest {
                 .isInstanceOf(NullPointerException.class).hasMessage("description");
         assertThatThrownBy(() -> new ArgumentConstraint<String>("d", null))
                 .isInstanceOf(NullPointerException.class).hasMessage("test");
+    }
+
+    @Test
+    void matchesRejectsInvalidRegexFirst() {
+        // 正規表現を最初にコンパイルするので、直前の引数がない・型が違うより先に PatternSyntaxException
+        assertThatThrownBy(() -> ArgumentSpec.builder().matches("["))
+                .isInstanceOf(PatternSyntaxException.class);
+        assertThatThrownBy(() -> ArgumentSpec.builder().integer("i", "").matches("["))
+                .isInstanceOf(PatternSyntaxException.class);
     }
 }

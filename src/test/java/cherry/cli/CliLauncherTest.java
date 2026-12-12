@@ -605,6 +605,18 @@ class CliLauncherTest {
     }
 
     @Test
+    void failsToStartWhenSharedSpaceFunctionIdsOmitted() {
+        // function-ids を書かなければ空のリストになり、基盤の設定の検査で起動に失敗する（書き漏れに気づける）
+        CliResult result = capture("--cli.file-space.spaces.share=functions/share",
+                "--cli.file-space.spaces.other=functions/other",
+                "--cli.file-space.shared-spaces.exchange.sub-path=shared/exchange", "share");
+        assertThat(result.exitCode()).isEqualTo(8);
+        assertThat(result.all()).contains("共用領域 exchange の使ってよい機能ID が空です")
+                .doesNotContain("サブコマンドを開始します");
+        assertThat(baseDir.resolve("shared/exchange/a.txt")).doesNotExist();
+    }
+
+    @Test
     void rejectsSharedSpaceNotAllowedForFunctionId() {
         CliResult result = capture(concat(sharedSpaceConfig("other"), "share"));
         assertThat(result.exitCode()).isEqualTo(8);

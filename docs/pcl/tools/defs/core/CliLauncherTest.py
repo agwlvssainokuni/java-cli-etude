@@ -26,6 +26,7 @@ IN-1.7 実行領域 `count-lines` / `run-1` を設定
 IN-1.8 共用領域 `exchange` を設定
 IN-1.8.1 使ってよい機能ID に `share` を含む
 IN-1.8.2 使ってよい機能ID に `share` を含まない（`other` だけ）
+IN-1.8.3 使ってよい機能ID を書かない（`function-ids` なし）
 IN-1.9 許可ルール（`share` → `other`）
 IN-1.9.1 `copy` を許可
 IN-1.9.2 `move` だけを許可
@@ -185,6 +186,7 @@ entries = [
     (f"{B} IN-1.6 IN-1.8.1 IN-1.9.1 IN-3.5 OU-1.1 OU-5.3 OU-5.4", "`usesSharedSpaceAndTransferRuleFromConfiguration` — 設定から読んだ共用領域に書き、許可ルールで他の機能ID 領域へ copy する"),
     (f"{B} IN-1.6 IN-1.8.1 IN-1.9.3 IN-3.5 OU-1.3 OU-2.3 OU-5.3 OU-5.5", "`rejectsCopyWithoutMatchingTransferRule`（許可ルールなし） — 共用領域には書けるが、copy は許可ルールがなく 8"),
     (f"{B} IN-1.6 IN-1.8.1 IN-1.9.2 IN-3.5 OU-1.3 OU-2.3 OU-5.5", "`rejectsCopyWithoutMatchingTransferRule`（`move` だけを許可） — `copy` は許可されておらず 8"),
+    (f"{B} IN-1.6 IN-1.8.3 IN-3.5 OU-1.3 OU-2.4 OU-2.10 OU-5.6", "`failsToStartWhenSharedSpaceFunctionIdsOmitted` — 使ってよい機能ID を書かないと、基盤の設定の検査（使ってよい機能ID が空）で起動に失敗して 8。サブコマンドは開始しない"),
     (f"{B} IN-1.6 IN-1.8.2 IN-1.9.3 IN-3.5 OU-1.3 OU-2.3 OU-5.6", "`rejectsSharedSpaceNotAllowedForFunctionId` — 使ってよい機能ID にない共用領域は使えず 8"),
     (f"{B} IN-3.7 OU-1.3 OU-2.3", "`returnsErrorOnErrorThrown` — `Error` を投げても 8 で終わり、メッセージが出る"),
     ("IN-1.1 IN-1.5 IN-2.1 OU-1.3 OU-3.2", "`excludesSubCommandBeanWithNonPascalCaseName`（引数なし） — Bean 名 `badName` の `SubCommand` を一覧に出さない"),
@@ -234,7 +236,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。34 メソッドで 63 列です。
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。35 メソッドで 64 列です。
 - 窓口を閉じること（OU-5.8）は、一時領域のルート（基底ディレクトリの `temp`）の中に、払い出された一時領域が残っていないことで確かめています。実行中に一時領域へ書けたこと（OU-5.7）も確かめているので、「一時領域を作らなかったので残っていない」という見落としはありません。
 - 文字コード（C32・C33）は、`U+0A0A`（UTF-16BE で `0x0A 0x0A`）を使い、読む文字コードで行数が変わることで、`encoding` が入力に効くことを確かめています。
 - 開始・終了のログ（OU-2.7・OU-2.8）は、INFO で出ます（このテストは `application.yml` を持たず、Spring Boot の既定のログのレベル INFO で動きます）。事例の `application.yml` の設定で出ることは、事例の `SampleApplicationTest` で確かめています。
@@ -244,7 +246,7 @@ tail = """
   - C02〜C05：ログだけを確かめ、終了コードを確かめていません（同じ実行の終了コードは、ほかの列で確かめています）。
   - C16・C30：失敗の理由は「ファイルを開けません」で確かめています。入力ファイルがないこと（`NoSuchFileException`）までは確かめていません。
   - C29：終了コードだけで、標準出力の行数（0）は確かめていません。
-- `Error`（C42）は、Runner の `catch (Exception e)` を抜けます。Spring Boot が「Application run failed」として記録し、`IllegalStateException` に包んで投げるので、起動の失敗と同じ経路（`CliLauncher.run` の `catch (RuntimeException e)`）で 8 になります。このとき、Runner の失敗のログと終了のログは出ません（C42 では OU-2.8・OU-2.9 に ◯ を付けていません）。窓口は try-with-resources で閉じます。
+- `Error`（C43）は、Runner の `catch (Exception e)` を抜けます。Spring Boot が「Application run failed」として記録し、`IllegalStateException` に包んで投げるので、起動の失敗と同じ経路（`CliLauncher.run` の `catch (RuntimeException e)`）で 8 になります。このとき、Runner の失敗のログと終了のログは出ません（C43 では OU-2.8・OU-2.9 に ◯ を付けていません）。窓口は try-with-resources で閉じます。
 - OU-2.11 は、`@SpringBootApplication` が自動構成のクラスをコンポーネントスキャンから外すことに頼っています。作るときに、`SubCommandRunner` に `@Component` を一時的に付けて Runner を 2 つにし、この列が失敗することを確かめました。
 - このクラスでは ◯ が付かない行：ありません。
 - 引数の解析そのもの（形・型の変換・重複・予約した名前）は、【他クラス】`ArgumentSpecTest` で確かめています。サブコマンド名と Bean 名の変換規則は、【他クラス】`SubCommandNamesTest` で確かめています。共用領域・許可ルールの判定そのもの（どの組み合わせを許すか）と、一時領域の払い出しと削除の仕組みは、基盤のテスト（`vendor/java-file-space-manager/docs/pcl/` の `SharedSpaceTransferTest`・`TransferPolicyTest`・`TempSpaceLifecycleTest` など）で確かめています。この CLI では、設定が基盤に正しく渡ることと、Runner が窓口を閉じることを確かめます。
