@@ -123,11 +123,22 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             return ExitStatus.ERROR;
         }
 
+        return runSubcommand(name, command, arguments);
+    }
+
+    /**
+     * 解析を終えたサブコマンドを、開始・終了のログと中断の扱いを付けて実行する。
+     *
+     * @param name サブコマンド名
+     * @param command サブコマンド
+     * @param arguments 解析した引数
+     * @return 終了状態
+     */
+    private ExitStatus runSubcommand(String name, SubCommand command, Arguments arguments) {
         log.info("サブコマンドを開始します{}: {} {}", arguments.dryRun() ? "（dry-run）" : "", name, arguments.asMap());
         long started = System.nanoTime();
         Cancellation cancellation = new Cancellation(Thread.currentThread());
-        Thread hook = new Thread(() -> onShutdown(name, cancellation), "cli-shutdown");
-        Runtime.getRuntime().addShutdownHook(hook);
+        ShutdownGuard guard = ShutdownGuard.install(name, cancellation, gracePeriod);
         ExitStatus status = ExitStatus.ERROR;
         try {
             try {
@@ -148,40 +159,9 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         } finally {
             // Error で抜けたときも、終わったことを知らせてフックを外す（外さないと、JVM の終了時にフックが待ってしまう）
             cancellation.finish(status);
-            if (!cancellation.isRequested()) {
-                try {
-                    Runtime.getRuntime().removeShutdownHook(hook);
-                } catch (IllegalStateException e) {
-                    // 終わった直後にシャットダウンが始まった。フックが、この終了状態で JVM を止める
-                }
-            }
+            guard.uninstall();
         }
         return status;
-    }
-
-    /**
-     * シャットダウンフック：中断（Ctrl+C・SIGTERM）を受け取ったら、サブコマンドに中断を要求し、終わるのを待ってから
-     * JVM を止める。シャットダウンの最中は {@link System#exit} を呼べないので、{@link Runtime#halt} で終了コードを決める。
-     *
-     * @param name サブコマンド名
-     * @param cancellation 中断の要求
-     */
-    private void onShutdown(String name, Cancellation cancellation) {
-        if (!cancellation.request()) {
-            // 中断より先にサブコマンドが終わっていた
-            ExitStatus status = cancellation.status();
-            Runtime.getRuntime().halt(status == null ? ExitStatus.ERROR.code() : status.code());
-            return;
-        }
-        log.warn("中断を受け取りました。サブコマンドが終わるのを待ちます（上限 {}）: {}", gracePeriod, name);
-        try {
-            if (!cancellation.awaitFinish(gracePeriod)) {
-                log.error("サブコマンドが {} 以内に終わらなかったので、打ち切ります: {}", gracePeriod, name);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        Runtime.getRuntime().halt(ExitStatus.ERROR.code());
     }
 
     /**

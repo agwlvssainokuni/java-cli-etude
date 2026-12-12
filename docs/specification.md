@@ -117,7 +117,7 @@ java-cli-etude/
 |---|---|---|
 | `cherry.cli.core` | サブコマンドを書くための型（`SubCommand`・`CommandContext`・`ExitStatus`）と起動（`CliLauncher`） | 使う |
 | `cherry.cli.core.argument` | 引数（`ArgumentSpec`・`ArgumentSpecBuilder`・`Argument`・`ArgumentType`・`ArgumentConstraint`・`Arguments`・`ArgumentException`） | 使う |
-| `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・`SubCommandRegistry`・`UsagePrinter`・`SubCommandNames`・`DefaultCommandContext`・`Cancellation`・`SubCommandRunnerConfiguration`） | 使わない |
+| `cherry.cli.core.runner` | 実行の仕組み（`SubCommandRunner`・`SubCommandRegistry`・`UsagePrinter`・`SubCommandNames`・`DefaultCommandContext`・`Cancellation`・`ShutdownGuard`・`SubCommandRunnerConfiguration`） | 使わない |
 | `cherry.cli.core.config` | 設定（`CliProperties`）とファイル領域の組み立て（`FileSpacesConfiguration`） | 使わない |
 | `cherry.cli.core.archunit`（testFixtures） | 利用側に配る ArchUnit のルール（`CliArchRules`） | テストで使う |
 | `cherry.cli.core.testing`（testFixtures） | 利用側に配るテストの道具（`CliTester`・`CliResult`） | テストで使う |
@@ -428,7 +428,7 @@ java-cli-etude/
 3. サブコマンドを解決する（4.3）。できなければ 4.6 のとおり `ERROR`。
 4. 残りの引数を、サブコマンドの引数の仕様で解析する（5.5）。`ArgumentException` なら 4.6 のとおり `ERROR`。
 5. 開始のログを出す（4.8）。
-6. 中断を受け取るシャットダウンフックを登録する（7 章）。
+6. 中断を受け取るシャットダウンフック（`ShutdownGuard`）を登録する（7 章）。
 7. 機能ID（`ExecutionContext.FUNCTION_ID`）にサブコマンド名を、`run-name` の値があれば実行識別名（`ExecutionContext.RUN_NAME`）に、その値を `ScopedValue` で束縛する。その中で、`FileSpaces#openManager()` で窓口を try-with-resources で開き、`CommandContext`（名前・引数・窓口・中断の要求）を作って `execute` を呼ぶ。窓口は、サブコマンドが戻っても例外を投げても閉じる（一時領域も消える）。
 8. `execute` の結果を終了状態にする。`Exception` なら、失敗のログ（中断の要求のあとなら中断の例外のログ）を出して `ERROR`。中断を要求されていれば、中断のログを出して `ERROR`。
 9. 終了のログを出す。
@@ -454,7 +454,7 @@ java-cli-etude/
 | `SubCommandRunner` | `public class`（`final` でない）。コンストラクタ `(SubCommandRegistry, FileSpaces, Duration gracePeriod)` は package-private |
 | `SubCommandRunnerConfiguration`・`FileSpacesConfiguration` | `public class`（`final` でない）。引数なしの `public` コンストラクタ（Javadoc 付き）。`FileSpacesConfiguration#fileSpaces(CliProperties)` は `public` の `@Bean` メソッド、`SubCommandRunnerConfiguration` の 2 つの `@Bean` メソッドは package-private |
 | `SubCommandNames` | `public final class`（4.2） |
-| `SubCommandRegistry`・`UsagePrinter`・`Cancellation`・`DefaultCommandContext` | package-private |
+| `SubCommandRegistry`・`UsagePrinter`・`Cancellation`・`ShutdownGuard`・`DefaultCommandContext` | package-private |
 
 ### 6.5 自動構成
 
@@ -473,7 +473,7 @@ cherry.cli.core.runner.SubCommandRunnerConfiguration
 
 ## 7. 中断
 
-実行中（6.2 の 6〜10 の間）に JVM がシャットダウンを始めると（Ctrl+C・SIGTERM など）、Runner が登録したシャットダウンフック（スレッド名 `cli-shutdown`）が、次のように動く。
+実行中（6.2 の 6〜10 の間）に JVM がシャットダウンを始めると（Ctrl+C・SIGTERM など）、Runner が登録したシャットダウンフック（`ShutdownGuard`。スレッド名 `cli-shutdown`）が、次のように動く。フックのログは、実行の流れと同じロガー（`SubCommandRunner`）に出す。JVM を止める処理は差し替えられる（本番は `Runtime#halt`。テストでは終了コードを記録する処理）。
 
 1. 中断を要求する。サブコマンドがまだ終わっていなければ、要求を記録し（`CommandContext#isCancelled()` が `true` になる）、サブコマンドを実行するスレッドに割り込む（`Thread#interrupt`）。
    - サブコマンドが既に終わっていた場合は、その終了状態の終了コードで JVM を止める（`Runtime#halt`）。
@@ -603,6 +603,8 @@ cli:
 |---|---|
 | `CliLauncherTest` | 起動から終了コードまでの通しの動き（自動構成だけのテスト用アプリと、テスト用のサブコマンド。`CliTester` で実行） |
 | `ShutdownTest` | 中断（別の JVM を起動し、`ProcessHandle#destroy()` で SIGTERM を送る。Windows では動かさない） |
+| `ShutdownGuardTest` | 中断のフックの判断（同じ JVM。JVM を止める処理を差し替える） |
+| `CancellationTest` | 中断の要求とサブコマンドの終わりの順序（同じ JVM） |
 | `ArgumentSpecTest` | 引数の仕様・解析・取り出し・型・制約・秘密の値・リスト・予約した引数 |
 | `UsagePrinterTest` | 使い方の出力 |
 | `SubCommandNamesTest` | サブコマンド名と Bean 名の変換 |

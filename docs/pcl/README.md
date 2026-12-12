@@ -29,6 +29,7 @@ CLI の仕組み（このリポジトリのルートのビルド）のテスト�
 | 利用側に配るテストの道具 | [CliTesterTest](CliTesterTest.md) | アプリケーションを起動し、終了コードと出力を取る | 8 | 9 / 10 |
 | 中断 | [ShutdownTest](ShutdownTest.md) | 中断（SIGTERM）を受け取ったときの動き（別の JVM） | 4 | 13 / 10 |
 | 中断 | [CancellationTest](CancellationTest.md) | 中断の要求とサブコマンドの終わりの順序（同じ JVM） | 4 | 6 / 8 |
+| 中断 | [ShutdownGuardTest](ShutdownGuardTest.md) | 中断のフックの判断（同じ JVM。JVM を止める処理を差し替える） | 5 | 10 / 14 |
 
 事例（`examples/cli-sample`）のテストの PCL は、[事例の PCL の一覧](../../examples/cli-sample/docs/pcl/README.md)にあります。
 
