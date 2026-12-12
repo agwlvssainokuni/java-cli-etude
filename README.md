@@ -4,6 +4,8 @@ Spring Boot の実行可能 JAR で、サブコマンドを実行する CLI の�
 
 仕組みを使うアプリケーションの事例は [examples/cli-sample](examples/cli-sample/README.md) にあります（サブコマンド `hello`・`count-lines`）。
 
+仕組みの仕様（ゼロから作り直せる粒度の、公開 API と観察できる振る舞い）は [docs/specification.md](docs/specification.md) にあります。
+
 ## ビルド
 
 ファイル操作の基盤 [java-file-space-manager](https://github.com/agwlvssainokuni/java-file-space-manager) を git submodule（`vendor/java-file-space-manager`）に置き、Gradle の複合ビルド（`includeBuild`）で取り込みます。
