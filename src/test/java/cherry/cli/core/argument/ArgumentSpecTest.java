@@ -422,4 +422,17 @@ class ArgumentSpecTest {
         assertThatThrownBy(() -> ArgumentSpec.builder().string(name, ""))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("引数名が規則に合いません: " + name);
     }
+
+    @Test
+    void converterReturningNullIsProgrammingError() {
+        ArgumentType<String> broken = ArgumentType.of("壊れた型", raw -> null);
+        ArgumentSpec spec = ArgumentSpec.builder().argument("v", broken, "値").build();
+        // 利用者の誤り（ArgumentException）ではなく、プログラムの誤り（IllegalStateException）にする
+        assertThatThrownBy(() -> spec.parse(List.of("v=x")))
+                .isInstanceOf(IllegalStateException.class).hasMessage("引数 v の値を変換できません")
+                .cause().hasMessage("型 壊れた型 の変換の関数が null を返しました（null を返してはならない）");
+        assertThatThrownBy(() -> broken.parse("x"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("型 壊れた型 の変換の関数が null を返しました（null を返してはならない）");
+    }
 }

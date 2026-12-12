@@ -34,6 +34,8 @@ IN-1.10 ほかのパラメータ（`--logging...`・`--spring.main...`）をサ�
 IN-1.11 一時領域のサブパスを設定（`temp-space=work/tmp`）
 IN-1.12 ファイル領域の設定がない（`cli.file-space.*` を指定しない）
 IN-1.13 基底ディレクトリだけを指定しない（機能ID 領域の設定はある）
+IN-1.14 許可ルールの操作名の誤り（`actions[0]=copyy`）
+IN-1.15 実行領域のサブパスの書き忘れ（`function-id`・`run-name` だけ）
 IN-2 サブコマンド名
 IN-2.1 指定しない
 IN-2.2 該当する `SubCommand` の Bean がある
@@ -49,6 +51,7 @@ IN-3.4 `fail-hard`（テスト用。例外を投げる。引数の仕様は既�
 IN-3.5 `share`（テスト用。共用領域 `exchange` に書き、`other` の領域へ copy する）
 IN-3.6 `temp`（テスト用。一時領域にファイルを書く。`fail=true` なら書いたあとで例外を投げる）
 IN-3.7 `throw-error`（テスト用。`Exception` でない `Error`（`AssertionError`）を投げる）
+IN-3.8 `null-type`（テスト用。引数の型の変換の関数が `null` を返す）
 IN-4 サブコマンドの引数
 IN-4.1 仕様どおり
 IN-4.2 仕様にない名前（`nme=x`）
@@ -91,6 +94,7 @@ OU-2.8 終了のログ（終了状態と終了コード）
 OU-2.9 失敗のログ（サブコマンド名）
 OU-2.10 開始のログを出さない
 OU-2.11 サブコマンドを 1 回だけ実行する（挨拶と開始のログが 1 つずつ。Runner が二重に登録されない）
+OU-2.12 プログラムの誤りとして異常終了を記録する（「解釈できません」と使い方を出さない）
 OU-3 標準エラー
 OU-3.1 サブコマンドを指定するよう求める
 OU-3.2 サブコマンドの一覧（`SubCommand` の Bean で、Bean 名が PascalCase のものだけ）
@@ -170,6 +174,9 @@ entries = [
     ("IN-1.1 IN-2.2 IN-3.1 IN-4.1 IN-7.2 OU-1.1 OU-2.1", "`runsWithSingleApplicationClass`（`hello name=single`） — 構成クラス 1 つを渡す `CliLauncher.run(Class<?>, ...)` で起動して 0"),
     ("IN-1.5 IN-1.13 IN-2.2 IN-3.1 OU-1.3 OU-2.4 OU-2.5", "`failsToStartWhenOnlyBaseDirectoryIsOmitted` — 機能ID 領域はあるが基底ディレクトリがない設定では、起動に失敗して 8、サブコマンドは実行されない"),
     ("IN-1.1 IN-2.2 IN-3.1 IN-4.1 IN-7.3 OU-1.1 OU-2.1 OU-2.11", "`runsOnceEvenWhenCorePackagesAreScanned`（`hello name=scan`） — 仕組みのパッケージまでスキャンしても、挨拶と開始のログは 1 回だけで 0"),
+    (f"{B} IN-3.8 IN-4.1 OU-1.3 OU-2.10 OU-2.12", "`returnsErrorWithoutUsageWhenConverterReturnsNull`（`null-type v=x`） — 変換の関数が `null` を返すと、使い方を出さず異常終了として記録し 8"),
+    (f"{B} IN-1.14 IN-3.1 OU-1.3 OU-2.4 OU-2.5", "`failsToStartOnInvalidFileSpaceConfiguration`（操作名の誤り） — 設定を読み込めず起動に失敗して 8（Spring Boot の起動失敗の報告に、誤ったプロパティ名）"),
+    (f"{B} IN-1.15 IN-3.1 OU-1.3 OU-2.4 OU-2.5", "`failsToStartOnInvalidFileSpaceConfiguration`（サブパスの書き忘れ） — 基盤の設定の検査で起動に失敗して 8"),
 ]
 # IN-7 の行がない列は、構成クラスの配列で起動する（run(...)・runWithoutFileSpace(...)）
 cols = {f"C{n:02d}": set(m.split()) | ({"IN-7.1"} if "IN-7." not in m else set()) for n, (m, _) in enumerate(entries, start=1)}
@@ -185,7 +192,7 @@ head = """
 
 - `run(...)` は、一時ディレクトリ（`@TempDir`）を基底ディレクトリにし、機能ID 領域 `count-lines` を `functions/count-lines` に置く設定（IN-1.1・IN-1.5）を付けて、`CliLauncher.run(...)` を呼びます。`runWithoutFileSpace(...)` は設定を付けません（仕組みには基底ディレクトリの既定値がありません）。
 - アプリケーションの代わりに、自動構成だけを有効にした `TestApplication`（`@SpringBootConfiguration`・`@EnableAutoConfiguration`）を使います。仕組みの Bean は、利用側と同じく自動構成で登録されます。起動の形を確かめる列（IN-7.2・IN-7.3）は、テスト用のサブコマンドを `@Import` した `ProbeApplication`・`ScanningApplication`（`@SpringBootApplication(scanBasePackages = "cherry.cli.core")`）を使います。
-- テスト用のサブコマンドを、コンポーネントスキャンの対象にならない構成クラス `ProbeCommands` で足しています。`hello`・`count-lines` は、事例（`examples/cli-sample`）のサブコマンドと同じ形のテスト用の実装です（仕組みのテストが事例に依存しないため）。`warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外を投げます。`temp` は、一時領域にファイルを書き、書けたことを記録します（`fail=true` なら、そのあとで例外を投げます。`observedTempRoot` を設定すると、実行中にそのディレクトリの中身の数も記録します）。`share` は、共用領域 `exchange` に `a.txt` を書き、それを機能ID `other` の領域へ copy します。`throw-error` は `Error`（`AssertionError`）を投げます。`NotCommand` は `SubCommand` でない Bean で、`badName` は Bean 名が PascalCase でない `SubCommand` です。
+- テスト用のサブコマンドを、コンポーネントスキャンの対象にならない構成クラス `ProbeCommands` で足しています。`hello`・`count-lines` は、事例（`examples/cli-sample`）のサブコマンドと同じ形のテスト用の実装です（仕組みのテストが事例に依存しないため）。`warn` は、実行中の `CommandContext#name()`・機能ID・実行識別名・`CommandContext#runName()` を記録して警告を返します。`fail-hard` は例外を投げます。`temp` は、一時領域にファイルを書き、書けたことを記録します（`fail=true` なら、そのあとで例外を投げます。`observedTempRoot` を設定すると、実行中にそのディレクトリの中身の数も記録します）。`share` は、共用領域 `exchange` に `a.txt` を書き、それを機能ID `other` の領域へ copy します。`throw-error` は `Error`（`AssertionError`）を投げます。`null-type` は、引数の型の変換の関数が `null` を返します。`NotCommand` は `SubCommand` でない Bean で、`badName` は Bean 名が PascalCase でない `SubCommand` です。
 - 標準出力・標準エラー・ログは `OutputCaptureExtension` で取ります。取った出力はテストメソッドの中で積み重なるので、1 つのメソッドで複数回実行するテストは、`capture(...)` で実行の前後の差分を取り、その実行の出力だけを確かめます。ログは標準出力に出ます。
 - 共用領域と許可ルールのテストは、`sharedSpaceConfig(...)` で機能ID 領域 `share`・`other` と共用領域 `exchange` を置き、使ってよい機能ID と許可ルールを変えて実行します。
 """
@@ -196,7 +203,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。27 メソッドで 50 列です。標準出力・標準エラー・ログは、`capture(...)` でその実行の出力だけを取って確かめています。
+- 1 つの `@Test` で複数回実行するテストは、実行ごとに列を分けました。29 メソッドで 53 列です。標準出力・標準エラー・ログは、`capture(...)` でその実行の出力だけを取って確かめています。
 - 窓口を閉じること（OU-5.8）は、一時領域のルート（基底ディレクトリの `temp`）の中に、払い出された一時領域が残っていないことで確かめています。実行中に一時領域へ書けたこと（OU-5.7）も確かめているので、「一時領域を作らなかったので残っていない」という見落としはありません。
 - 文字コード（C32・C33）は、`U+0A0A`（UTF-16BE で `0x0A 0x0A`）を使い、読む文字コードで行数が変わることで、`encoding` が入力に効くことを確かめています。
 - 開始・終了のログ（OU-2.7・OU-2.8）は、INFO で出ます（このテストは `application.yml` を持たず、Spring Boot の既定のログのレベル INFO で動きます）。事例の `application.yml` の設定で出ることは、事例の `SampleApplicationTest` で確かめています。

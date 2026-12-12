@@ -23,6 +23,7 @@ import cherry.cli.core.CommandContext;
 import cherry.cli.core.ExitStatus;
 import cherry.cli.core.SubCommand;
 import cherry.cli.core.argument.ArgumentSpec;
+import cherry.cli.core.argument.ArgumentType;
 import cherry.cli.core.argument.Arguments;
 import cherry.filespace.ExecutionContext;
 import cherry.filespace.FileSpaceManager;
@@ -240,6 +241,22 @@ class CliLauncherTest {
         SubCommand throwError() {
             return _ -> {
                 throw new AssertionError("致命的な誤り");
+            };
+        }
+
+        /** 引数の型の変換の関数が null を返す（プログラムの誤り）。 */
+        @Bean("NullType")
+        SubCommand nullType() {
+            return new SubCommand() {
+                @Override
+                public ArgumentSpec argumentSpec() {
+                    return ArgumentSpec.builder().argument("v", ArgumentType.of("壊れた型", raw -> null), "値").build();
+                }
+
+                @Override
+                public ExitStatus execute(CommandContext context) {
+                    return ExitStatus.NORMAL;
+                }
             };
         }
 
@@ -636,6 +653,32 @@ class CliLauncherTest {
         // 自動構成のクラスはコンポーネントスキャンから外れるので、Runner は 1 つだけで、サブコマンドは 1 回だけ動く
         assertThat(result.out().lines().filter("Hello, scan!"::equals)).hasSize(1);
         assertThat(result.out().lines().filter(line -> line.contains("サブコマンドを開始します: hello"))).hasSize(1);
+    }
+
+    @Test
+    void returnsErrorWithoutUsageWhenConverterReturnsNull(CapturedOutput output) {
+        Result result = capture(output, "null-type", "v=x");
+        assertThat(result.exitCode()).isEqualTo(8);
+        // プログラムの誤りなので、利用者向けの「解釈できません」と使い方は出さず、異常終了として記録する
+        assertThat(result.all()).contains("型 壊れた型 の変換の関数が null を返しました");
+        assertThat(result.err()).doesNotContain("解釈できません").doesNotContain("使い方:");
+        assertThat(result.out()).doesNotContain("サブコマンドを開始します: null-type");
+    }
+
+    @Test
+    void failsToStartOnInvalidFileSpaceConfiguration(CapturedOutput output) {
+        // 許可ルールの操作名の誤り（設定を読み込めない）
+        Result badAction = capture(output, "--cli.file-space.transfers[0].from=a", "--cli.file-space.transfers[0].to=b",
+                "--cli.file-space.transfers[0].actions[0]=copyy", "hello");
+        assertThat(badAction.exitCode()).isEqualTo(8);
+        assertThat(badAction.all()).contains("APPLICATION FAILED TO START").contains("cli.file-space.transfers[0].actions[0]")
+                .doesNotContain("Hello, world!");
+
+        // 実行領域のサブパスの書き忘れ（基盤の設定の検査）
+        Result noSubPath = capture(output, "--cli.file-space.run-spaces[0].function-id=count-lines",
+                "--cli.file-space.run-spaces[0].run-name=r1", "hello");
+        assertThat(noSubPath.exitCode()).isEqualTo(8);
+        assertThat(noSubPath.all()).contains("実行領域 count-lines/r1 のサブパスが null です").doesNotContain("Hello, world!");
     }
 
     private static String[] concat(String[] head, String... tail) {

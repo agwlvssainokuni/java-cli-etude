@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 引数の値の型。コマンドラインの文字列を、型 {@code T} の値に変換する（{@link #parse}）。
@@ -87,7 +88,7 @@ public final class ArgumentType<T> {
      *
      * @param <T> 値の型
      * @param displayName 使い方の表示とエラーのメッセージに出す型の名前
-     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない
+     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない（返した場合はプログラムの誤りとして扱う）
      * @return 型
      */
     public static <T> ArgumentType<T> of(String displayName, Function<String, ? extends T> parser) {
@@ -99,7 +100,7 @@ public final class ArgumentType<T> {
      *
      * @param <T> 値の型
      * @param displayName 使い方の表示とエラーのメッセージに出す型の名前
-     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない
+     * @param parser 文字列を値に変換する関数。変換できなければ実行時例外を投げる。{@code null} を返してはならない（返した場合はプログラムの誤りとして扱う）
      * @param formatter 値をコマンドラインでの書き方の文字列にする関数
      * @return 型
      */
@@ -155,10 +156,36 @@ public final class ArgumentType<T> {
      *
      * @param raw コマンドラインの文字列
      * @return 値
-     * @throws RuntimeException 変換できない場合
+     * @throws IllegalStateException 変換の関数が {@code null} を返した場合（プログラムの誤り）
+     * @throws RuntimeException 変換できない場合（変換の関数が投げた例外）
      */
     public T parse(String raw) {
-        return Objects.requireNonNull(parser.apply(raw), "変換の結果が null です");
+        T value = apply(raw);
+        if (value == null) {
+            throw nullResult();
+        }
+        return value;
+    }
+
+    /**
+     * 変換の関数をそのまま呼ぶ（{@code null} の検査をしない）。解析では、変換できない値（関数の例外）と、
+     * プログラムの誤り（{@code null}）を分けるために使う。
+     *
+     * @param raw コマンドラインの文字列
+     * @return 変換の関数の結果
+     * @throws RuntimeException 変換できない場合（変換の関数が投げた例外）
+     */
+    @Nullable T apply(String raw) {
+        return parser.apply(raw);
+    }
+
+    /**
+     * 変換の関数が {@code null} を返したことを表す例外を作る。
+     *
+     * @return 例外
+     */
+    IllegalStateException nullResult() {
+        return new IllegalStateException("型 " + displayName + " の変換の関数が null を返しました（null を返してはならない）");
     }
 
     /**

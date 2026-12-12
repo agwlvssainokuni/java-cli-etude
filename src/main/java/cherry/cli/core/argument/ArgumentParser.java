@@ -74,12 +74,22 @@ final class ArgumentParser {
         return new Arguments(spec, raws, values);
     }
 
+    /**
+     * 値を引数の型に変換する。変換の関数が投げた例外は、変換できない値（利用者の誤り）として {@link ArgumentException} にする。
+     * 変換の関数が {@code null} を返した場合は、プログラムの誤りとして {@link IllegalStateException} を投げる
+     * （利用者の誤りにはしない）。
+     */
     private static Object convert(Argument<?> argument, String value) throws ArgumentException {
+        Object converted;
         try {
-            return argument.type().parse(value);
+            converted = argument.type().apply(value);
         } catch (RuntimeException e) {
             throw new ArgumentException("引数 " + argument.name() + " の値を " + argument.type().displayName()
                     + " として解釈できません: " + value, e);
         }
+        if (converted == null) {
+            throw new IllegalStateException("引数 " + argument.name() + " の値を変換できません", argument.type().nullResult());
+        }
+        return converted;
     }
 }

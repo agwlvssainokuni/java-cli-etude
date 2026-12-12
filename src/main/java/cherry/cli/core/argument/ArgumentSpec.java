@@ -145,6 +145,7 @@ public final class ArgumentSpec {
      * @param rawArguments コマンドラインの引数（サブコマンド名より後ろ）
      * @return 解析した引数（省略時の値を補ったもの）
      * @throws ArgumentException 引数が仕様に合わない場合
+     * @throws IllegalStateException 型の変換の関数が {@code null} を返した場合（プログラムの誤り）
      */
     public Arguments parse(List<String> rawArguments) throws ArgumentException {
         return ArgumentParser.parse(this, rawArguments);

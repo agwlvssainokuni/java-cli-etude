@@ -46,6 +46,7 @@ IN-3.9 `enumOf`（列挙型）
 IN-3.10 `ArgumentType.of`（独自の型）
 IN-3.11 実行識別名（`runName` の型）
 IN-3.12 `ArgumentType.of` に書き方の関数を渡す（独自の型）
+IN-3.13 `ArgumentType.of` の変換の関数が `null` を返す（プログラムの誤り）
 IN-4 コマンドラインの引数（`parse` に渡す `name=value`）
 IN-4.1 正しい値を指定
 IN-4.2 値に `=` を含む（`file=a=b.txt`）
@@ -124,6 +125,9 @@ OU-5.6 `enumOf` は同じ列挙型に同じインスタンスを返す
 OU-6 報告する誤り
 OU-6.1 先に指定された引数の誤りだけを報告する
 OU-6.2 必須の引数の欠落より、指定された引数の誤りを報告する
+OU-7 プログラムの誤り
+OU-7.1 `IllegalStateException` になる（利用者の誤りの `ArgumentException` にしない）
+OU-7.2 メッセージ：引数名と、型の名前（`null` を返したこと）
 """)
 cols = cols_of("""
 C01: IN-1.1 IN-2.1 IN-3.1 IN-4.2 IN-5.1 OU-1.1
@@ -237,14 +241,16 @@ extra += [
     ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`A1`） — この名前で定義し、`A1=v` を取り出せる"),
     ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`a.b_c-1`） — この名前で定義し、`a.b_c-1=v` を取り出せる"),
     ("IN-1.2 IN-2.1 IN-2.5 IN-3.1 IN-4.1 IN-5.3 OU-1.1", "`acceptsArgumentNames`（`x-`） — この名前で定義し、`x-=v` を取り出せる"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（空文字） — 空名前は定義できない（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（空文字） — 空の名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`1st`） — 数字で始まる名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`-a`） — ハイフンで始まる名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`.a`） — ドットで始まる名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`_a`） — アンダースコアで始まる名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`a b`） — 空白を含む名前は定義できない（メッセージ全体）"),
     ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`a=b`） — `=` を含む名前は定義できない（メッセージ全体）"),
-    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`引数`） — 英字以外の文字名前は定義できない（メッセージ全体）"),
+    ("IN-1.2 IN-2.4.3 OU-3.1 OU-3.6", "`rejectsArgumentNames`（`引数`） — 英字以外の文字を含む名前は定義できない（メッセージ全体）"),
+    ("IN-1.3 IN-2.1 IN-3.13 IN-4.1 OU-7.1 OU-7.2", "`converterReturningNullIsProgrammingError`（`parse`） — 解析は、引数名つきの `IllegalStateException` にし、原因に型の名前を出す"),
+    ("IN-3.13 OU-7.1 OU-7.2", "`converterReturningNullIsProgrammingError`（`ArgumentType#parse`） — 型の変換そのものも `IllegalStateException` にする"),
 ]
 mapping = []
 for n, (marks, text) in enumerate(extra, start=63):
@@ -332,7 +338,7 @@ tail = """
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
-- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）と、パラメータ化テストの値ごとに、列を分けました。27 メソッドで 128 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
+- 1 つの `@Test` に入っている独立した検証（取り出す引数ごと、`assertThatThrownBy` ごと）と、パラメータ化テストの値ごとに、列を分けました。28 メソッドで 130 列です。`buildsWithBuilder` の C29 だけは、`build()` のあとに `add` する一連の流れなので 1 列にしています。
 - 型名のメソッドとゲッターは、`typeCases()` の 9 つの型（`string`・`integer`・`longValue`・`decimal`・`bool`・`date`・`dateTime`・`charset`・`enumeration`）について、必須の形（C63〜C71）、省略時の値ありの形と、その書き方（C72〜C80）、`optional()`（C81〜C89）、変換できない値（C90〜C97）を確かめています。`string` は、どんな文字列も受け付けるので、変換できない値の列がありません。
 - 誤りが複数あるときは、引数を指定された順に調べて最初の誤りを報告し、必須の引数の欠落は、指定された引数に誤りがないときだけ報告します（`ArgumentSpec` の Javadoc）。C98〜C101 で確かめています。
 - 省略時の値の書き方（`ArgumentType#format`）は、組み込みの型を C72〜C80 で、独自の型（書き方の関数なし・あり）を C104〜C107 で確かめています。使い方の表示に出すことは、【他クラス】`UsagePrinterTest` の `printsArgumentsWithFormattedDefaults` で確かめています。
