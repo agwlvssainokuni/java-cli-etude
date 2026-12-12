@@ -17,61 +17,23 @@
 package cherry.cli.core;
 
 import cherry.filespace.FileSpaceManager;
-import cherry.filespace.FileSpaces;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.ObjectProvider;
 
-/** {@link CommandContext} の実装。ファイル操作の窓口は初回に開き、{@link #close()} で閉じる。 */
-final class DefaultCommandContext implements CommandContext, AutoCloseable {
-
-    private final String name;
-    private final Arguments arguments;
-    private final ObjectProvider<FileSpaces> fileSpaces;
-    private @Nullable FileSpaceManager manager;
-
-    DefaultCommandContext(String name, Arguments arguments, ObjectProvider<FileSpaces> fileSpaces) {
-        this.name = name;
-        this.arguments = arguments;
-        this.fileSpaces = fileSpaces;
-    }
-
-    @Override
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public Arguments arguments() {
-        return arguments;
-    }
+/**
+ * {@link CommandContext} の実装。
+ *
+ * <p>ファイル操作の窓口は {@link SubCommandRunner} が開いて渡し、サブコマンドの終了時に閉じる。
+ * この文脈は窓口を開きも閉じもしない。
+ *
+ * @param name サブコマンド名
+ * @param arguments 解析した引数
+ * @param fileSpaceManager ファイル操作の窓口
+ */
+record DefaultCommandContext(String name, Arguments arguments, FileSpaceManager fileSpaceManager)
+        implements CommandContext {
 
     @Override
     public Optional<String> runName() {
         return arguments.runName();
-    }
-
-    @Override
-    public FileSpaceManager fileSpaceManager() {
-        FileSpaceManager current = manager;
-        if (current == null) {
-            FileSpaces spaces = fileSpaces.getIfAvailable();
-            if (spaces == null) {
-                throw new IllegalStateException(
-                        "ファイル領域が設定されていません。cli.file-space.base-directory などを指定してください");
-            }
-            current = spaces.openManager();
-            manager = current;
-        }
-        return current;
-    }
-
-    @Override
-    public void close() {
-        FileSpaceManager current = manager;
-        if (current != null) {
-            manager = null;
-            current.close();
-        }
     }
 }

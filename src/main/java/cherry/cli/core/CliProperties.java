@@ -27,7 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * CLI の設定（{@code cli.*}）。Spring Boot のパラメータ（{@code --cli.file-space.base-directory=...} など）や
  * {@code application.yml} で指定する。
  *
- * @param fileSpace ファイル領域の設定。指定しなければ、サブコマンドはファイル操作の窓口を使えない
+ * @param fileSpace ファイル領域の設定（必須。指定しなければ起動に失敗する）
  */
 @ConfigurationProperties("cli")
 public record CliProperties(@Nullable FileSpaceProperties fileSpace) {
@@ -36,7 +36,7 @@ public record CliProperties(@Nullable FileSpaceProperties fileSpace) {
      * ファイル領域の設定（{@code cli.file-space.*}）。領域はすべて基底ディレクトリ {@code app} の中に置く。
      * 値の検証は基盤の設定の構築時の検査に任せる。
      *
-     * @param baseDirectory 基底ディレクトリ {@code app} の実際のディレクトリ（あらかじめ存在していること）
+     * @param baseDirectory 基底ディレクトリ {@code app} の実際のディレクトリ（必須。あらかじめ存在していること）
      * @param tempSpace 一時領域のサブパス（既定は {@code temp}）
      * @param spaces 機能ID 領域。キーは機能ID（= サブコマンド名）、値は基底ディレクトリからのサブパス
      * @param sharedSpaces 共用領域。キーは共用領域の ID
@@ -44,7 +44,7 @@ public record CliProperties(@Nullable FileSpaceProperties fileSpace) {
      * @param transfers 機能ID どうしの copy / move の許可ルール
      */
     public record FileSpaceProperties(
-            String baseDirectory,
+            @Nullable String baseDirectory,
             @DefaultValue("temp") String tempSpace,
             @DefaultValue Map<String, String> spaces,
             @DefaultValue Map<String, SharedSpaceProperties> sharedSpaces,

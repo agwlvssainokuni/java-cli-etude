@@ -11,10 +11,13 @@ logging:
 
 # CLI の設定（CliProperties）。コマンドラインの --cli.xxx=... でも指定できる。
 cli:
-  # ファイル領域。base-directory を指定したときだけ有効になる（ディレクトリはあらかじめ作っておく）。
-  # file-space:
-  #   base-directory: /var/app/data
-  #   temp-space: temp
-  #   # 機能ID 領域。キーは機能ID（= サブコマンド名）、値は基底ディレクトリからのサブパス。
-  #   spaces:
-  #     count-lines: functions/count-lines
+  # ファイル領域（必須）。base-directory が空なら起動に失敗する。
+  file-space:
+    # 基底ディレクトリ。相対パスは起動したときの作業ディレクトリから解決する。
+    # ディレクトリはあらかじめ作っておく（なければ起動に失敗する）。
+    # コマンドラインの --cli.file-space.base-directory=... で上書きできる。
+    base-directory: clidata
+    # temp-space: temp
+    # # 機能ID 領域。キーは機能ID（= サブコマンド名）、値は基底ディレクトリからのサブパス。
+    # spaces:
+    #   count-lines: functions/count-lines

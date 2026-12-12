@@ -80,7 +80,16 @@ class CliApplicationTest {
         }
     }
 
-    private static int run(String... args) {
+    /** ファイル領域の設定（一時ディレクトリを基底ディレクトリにし、count-lines の領域を置く）を付けて実行する。 */
+    private int run(String... args) {
+        return runWithoutFileSpace(concat(new String[] {
+            "--cli.file-space.base-directory=" + baseDir,
+            "--cli.file-space.spaces.count-lines=functions/count-lines",
+        }, args));
+    }
+
+    /** ファイル領域の設定を付けずに実行する（application.yml の既定値 clidata が使われる）。 */
+    private static int runWithoutFileSpace(String... args) {
         return CliApplication.run(new Class<?>[] {CliApplication.class, ProbeCommands.class}, args);
     }
 
@@ -123,8 +132,6 @@ class CliApplicationTest {
         Path run1 = Files.createDirectories(baseDir.resolve("runs/count-lines/run-1"));
         Files.writeString(run1.resolve("in.txt"), "a\nb\n");
         String[] spring = {
-            "--cli.file-space.base-directory=" + baseDir,
-            "--cli.file-space.spaces.count-lines=functions/count-lines",
             "--cli.file-space.run-spaces[0].function-id=count-lines",
             "--cli.file-space.run-spaces[0].run-name=run-1",
             "--cli.file-space.run-spaces[0].sub-path=runs/count-lines/run-1",
@@ -183,29 +190,27 @@ class CliApplicationTest {
         Path own = Files.createDirectories(baseDir.resolve("functions/count-lines"));
         Files.writeString(own.resolve("in.txt"), "a\nb\nc\n");
         Files.writeString(own.resolve("empty.txt"), "");
-        String[] spring = {
-            "--cli.file-space.base-directory=" + baseDir,
-            "--cli.file-space.spaces.count-lines=functions/count-lines",
-        };
 
-        assertThat(run(concat(spring, "count-lines", "file=in.txt", "output=out/result.txt"))).isZero();
+        assertThat(run("count-lines", "file=in.txt", "output=out/result.txt")).isZero();
         assertThat(Files.readString(own.resolve("out/result.txt"), StandardCharsets.UTF_8)).isEqualTo("3\n");
 
-        assertThat(run(concat(spring, "count-lines", "file=empty.txt"))).isEqualTo(4);
-        assertThat(run(concat(spring, "count-lines", "file=missing.txt"))).isEqualTo(8);
-        assertThat(run(concat(spring, "count-lines", "file=../outside.txt"))).isEqualTo(8);
+        assertThat(run("count-lines", "file=empty.txt")).isEqualTo(4);
+        assertThat(run("count-lines", "file=missing.txt")).isEqualTo(8);
+        assertThat(run("count-lines", "file=../outside.txt")).isEqualTo(8);
         assertThat(output).contains("InvalidSpacePathException");
     }
 
     @Test
-    void returnsErrorWhenFileSpaceIsNotConfigured(CapturedOutput output) {
-        assertThat(run("count-lines", "file=in.txt")).isEqualTo(8);
-        assertThat(output).contains("ファイル領域が設定されていません");
+    void failsToStartWhenBaseDirectoryIsBlank(CapturedOutput output) {
+        assertThat(runWithoutFileSpace("--cli.file-space.base-directory=", "hello")).isEqualTo(8);
+        assertThat(output).contains("ファイル領域が設定されていません").doesNotContain("Hello, world!");
+        assertThat(runWithoutFileSpace("--cli.file-space.base-directory= ", "hello")).isEqualTo(8);
     }
 
     @Test
-    void returnsErrorWhenStartupFails() {
-        assertThat(run("--cli.file-space.base-directory=" + baseDir.resolve("missing"), "hello")).isEqualTo(8);
+    void failsToStartWhenBaseDirectoryIsMissing() {
+        assertThat(runWithoutFileSpace("--cli.file-space.base-directory=" + baseDir.resolve("missing"), "hello"))
+                .isEqualTo(8);
     }
 
     private static String[] concat(String[] head, String... tail) {

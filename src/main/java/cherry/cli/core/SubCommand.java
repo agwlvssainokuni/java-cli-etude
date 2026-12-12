@@ -27,7 +27,7 @@ package cherry.cli.core;
  * 検証済みの値を {@link CommandContext#arguments()} で渡す。仕様に反する引数は、{@link #execute} を呼ぶ前に
  * {@link ExitStatus#ERROR} にする。
  *
- * <p><strong>ファイル</strong>：ファイルを扱う場合は {@link CommandContext#fileSpaceManager()} を使い、
+ * <p><strong>ファイル</strong>：ファイルを扱う場合は {@link CommandContext#fileSpaceManager()} を使い（開閉は仕組みが行う）、
  * {@code java.nio.file.Files} などを直接使わない。実行中は、機能ID としてサブコマンド名が束縛されている。
  */
 public interface SubCommand {

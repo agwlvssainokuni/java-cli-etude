@@ -22,6 +22,7 @@ java -jar build/libs/java-cli-etude.jar [--spring.prop=value ...] <subcommand> [
 - 終了コード：正常 `0`、警告 `4`、異常 `8`。サブコマンドがない・不明・引数の誤り・実行中の例外・起動の失敗は `8` です。
 
 ```sh
+mkdir -p clidata   # 基底ディレクトリの既定値（作業ディレクトリの clidata）
 java -jar build/libs/java-cli-etude.jar hello name=world
 java -jar build/libs/java-cli-etude.jar \
     --cli.file-space.base-directory=/var/app/data \
@@ -92,7 +93,7 @@ int limit = args.get(LIMIT);
 
 - 引数は `execute` の前に検証・変換します。`name=value` の形でないもの、未定義の名前、重複、型に変換できない値、必須の欠落は `8` になり、使い方を標準エラーに出します。
 - 用意している型（`ArgumentType`）：`STRING`、`INTEGER`、`LONG`、`DECIMAL`、`BOOLEAN`（`true`/`false`）、`DATE`（`yyyy-MM-dd`）、`DATE_TIME`、`CHARSET`、`enumOf(列挙型)`（`dry-run` → `DRY_RUN`）。独自の型は `ArgumentType.of("表示名", 変換の関数)` で作ります（関数が例外を投げれば変換できない値として扱います）。
-- ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は初回に開き、終了時に閉じます。
+- ファイルは `context.fileSpaceManager()` を通して扱います（`Files` などを直接使わない。`FileAccessArchTest` で検査します）。窓口は仕組み（Runner）が実行の前に try-with-resources で開いて `CommandContext` に入れ、終了時に閉じます。サブコマンドは閉じません。
 - 実行中は、基盤の機能ID（`ExecutionContext.FUNCTION_ID`）としてサブコマンド名を束縛します。
 
 ### 実行識別名（`run-name`）
@@ -126,7 +127,7 @@ java -jar build/libs/java-cli-etude.jar \
 
 | プロパティ | 内容 |
 |---|---|
-| `cli.file-space.base-directory` | 基底ディレクトリ `app`。指定したときだけファイル領域が有効になる。あらかじめ作っておく |
+| `cli.file-space.base-directory` | 基底ディレクトリ `app`（既定は作業ディレクトリの `clidata`。空なら起動に失敗し `8`）。あらかじめ作っておく（なければ起動に失敗し `8`） |
 | `cli.file-space.temp-space` | 一時領域のサブパス（既定 `temp`） |
 | `cli.file-space.spaces.<機能ID>` | 機能ID 領域のサブパス。機能ID はサブコマンド名 |
 | `cli.file-space.shared-spaces.<ID>.*` | 共用領域（`sub-path`、`function-ids`） |

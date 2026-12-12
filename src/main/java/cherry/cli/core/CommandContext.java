@@ -47,13 +47,16 @@ public interface CommandContext {
     Optional<String> runName();
 
     /**
-     * ファイル操作の窓口を返す。初回の呼び出しで開き、サブコマンドの終了時に仕組みが閉じる（一時領域も消える）。
+     * ファイル操作の窓口を返す。
+     *
+     * <p>窓口は仕組み（{@link SubCommandRunner}）がサブコマンドの実行の前に開き、終了時に閉じる（一時領域も消える）。
+     * <strong>サブコマンドは閉じない</strong>（try-with-resources で囲まない）。
+     *
      *
      * <p>自分の機能ID 領域は {@code fileSpaceManager().currentSpace()} で取る。
      * 実行識別名（{@link #runName()}）がある場合は、{@code currentRunSpace()} で実行領域を取れる。
      *
      * @return ファイル操作の窓口
-     * @throws IllegalStateException ファイル領域が設定されていない（{@code cli.file-space.*} がない）場合
      */
     FileSpaceManager fileSpaceManager();
 }

@@ -17,6 +17,7 @@
 package cherry.cli.core;
 
 import cherry.filespace.ExecutionContext;
+import cherry.filespace.FileSpaceManager;
 import cherry.filespace.FileSpaces;
 import java.io.PrintStream;
 import java.util.List;
@@ -26,7 +27,6 @@ import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ListableBeanFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;
@@ -54,16 +54,16 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
     private static final Logger log = LoggerFactory.getLogger(SubCommandRunner.class);
 
     private final ListableBeanFactory beanFactory;
-    private final ObjectProvider<FileSpaces> fileSpaces;
+    private final FileSpaces fileSpaces;
     private ExitStatus exitStatus = ExitStatus.ERROR;
 
     /**
      * Runner を作る。
      *
      * @param beanFactory サブコマンドの Bean を探す Bean ファクトリ
-     * @param fileSpaces ファイル領域（設定がなければ利用不可）
+     * @param fileSpaces ファイル領域
      */
-    public SubCommandRunner(ListableBeanFactory beanFactory, ObjectProvider<FileSpaces> fileSpaces) {
+    public SubCommandRunner(ListableBeanFactory beanFactory, FileSpaces fileSpaces) {
         this.beanFactory = beanFactory;
         this.fileSpaces = fileSpaces;
     }
@@ -121,7 +121,12 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         return status;
     }
 
-    /** 機能ID と実行識別名を束縛して、サブコマンドを実行する。ファイル操作の窓口は束縛の中で閉じる。 */
+    /**
+     * 機能ID と実行識別名を束縛して、サブコマンドを実行する。
+     *
+     * <p>束縛の中でファイル操作の窓口を try-with-resources で開き、
+     * それを持つ {@link CommandContext} を組み立てて渡す。窓口はサブコマンドの終了時に閉じる（一時領域も消える）。
+     */
     private ExitStatus run(String name, SubCommand command, Arguments arguments) throws Exception {
         ScopedValue.Carrier carrier = ScopedValue.where(ExecutionContext.FUNCTION_ID, name);
         Optional<String> runName = arguments.runName();
@@ -129,8 +134,8 @@ public class SubCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             carrier = carrier.where(ExecutionContext.RUN_NAME, runName.get());
         }
         return carrier.call(() -> {
-            try (DefaultCommandContext context = new DefaultCommandContext(name, arguments, fileSpaces)) {
-                return command.execute(context);
+            try (FileSpaceManager manager = fileSpaces.openManager()) {
+                return command.execute(new DefaultCommandContext(name, arguments, manager));
             }
         });
     }

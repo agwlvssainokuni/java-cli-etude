@@ -33,18 +33,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * ファイル領域の設定（{@code cli.file-space.*}）から、基盤の {@link FileSpaces} の Bean を作る。
  *
- * <p>{@code cli.file-space.base-directory} を指定したときだけ作る。設定の誤りは起動時に
- * {@link IllegalArgumentException} になり、CLI は {@link ExitStatus#ERROR} で終わる。
+ * <p>ファイル領域の設定は必須で、{@code cli.file-space.base-directory} がなければ起動に失敗する。
+ * 設定の誤りも起動時に例外になり、CLI は {@link ExitStatus#ERROR} で終わる。
  */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(prefix = "cli.file-space", name = "base-directory")
 public class FileSpacesConfiguration {
 
     /**
@@ -52,18 +50,21 @@ public class FileSpacesConfiguration {
      *
      * @param properties CLI の設定
      * @return 初期化した {@link FileSpaces}
+     * @throws IllegalStateException {@code cli.file-space.base-directory} が指定されていない、または空の場合
      */
     @Bean
     public FileSpaces fileSpaces(CliProperties properties) {
         FileSpaceProperties fileSpace = properties.fileSpace();
-        if (fileSpace == null) {
-            throw new IllegalStateException("cli.file-space が設定されていません");
+        String baseDirectory = fileSpace == null ? null : fileSpace.baseDirectory();
+        if (fileSpace == null || baseDirectory == null || baseDirectory.isBlank()) {
+            throw new IllegalStateException(
+                    "ファイル領域が設定されていません。cli.file-space.base-directory を指定してください");
         }
-        return FileSpaces.initialize(toFileSpacesConfig(fileSpace));
+        return FileSpaces.initialize(toFileSpacesConfig(fileSpace, baseDirectory));
     }
 
     /** CLI の設定から、基盤の設定を組み立てる。基底ディレクトリは基盤が必須とする {@code app} の 1 つだけ。 */
-    static FileSpacesConfig toFileSpacesConfig(FileSpaceProperties properties) {
+    static FileSpacesConfig toFileSpacesConfig(FileSpaceProperties properties, String baseDirectory) {
         String app = FileSpacesConfig.APP_BASE_DIRECTORY;
         List<SpaceDefinition> spaces = new ArrayList<>();
         for (Map.Entry<String, String> space : new TreeMap<>(properties.spaces()).entrySet()) {
@@ -84,7 +85,7 @@ public class FileSpacesConfiguration {
             transfers.add(new TransferRule(transfer.from(), transfer.to(), Set.copyOf(transfer.actions())));
         }
         return new FileSpacesConfig(
-                List.of(new BaseDirectory(app, Path.of(properties.baseDirectory()))),
+                List.of(new BaseDirectory(app, Path.of(baseDirectory))),
                 spaces,
                 transfers,
                 sharedSpaces,
