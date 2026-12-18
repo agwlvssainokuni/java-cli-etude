@@ -73,11 +73,11 @@ java-cli-etude/
 |---|---|
 | 座標 | `group = "cherry.cli"`、`rootProject.name = "java-cli-etude"`、`version = "0.0.0"` |
 | Java | ツールチェーン 25 |
-| プラグイン | `java-library`、`java-test-fixtures`、`org.springframework.boot` 4.2.0（`apply false`。BOM の座標 `SpringBootPlugin.BOM_COORDINATES` を使うためだけ）、`net.ltgt.errorprone` 5.2.0、`com.diffplug.spotless` 8.12.0、`jacoco` |
+| プラグイン | `java-library`、`java-test-fixtures`、`org.springframework.boot` 4.2.1（`apply false`。BOM の座標 `SpringBootPlugin.BOM_COORDINATES` を使うためだけ）、`net.ltgt.errorprone` 5.2.0、`com.diffplug.spotless` 8.12.0、`jacoco` |
 | 依存（`api`） | `platform(SpringBootPlugin.BOM_COORDINATES)`、`org.springframework.boot:spring-boot-starter`、`cherry.filespace:java-file-space-manager` |
 | 依存（`testFixturesApi`） | `com.tngtech.archunit:archunit-junit5:1.5.1` |
 | 依存（テスト） | `spring-boot-starter-test`、`testFixtures("cherry.filespace:java-file-space-manager")`、`junit-platform-launcher`（実行時） |
-| Error Prone | `error_prone_core:2.53.0`、`nullaway:0.14.4` |
+| Error Prone | `error_prone_core:2.54.0`、`nullaway:0.14.4` |
 | 配布物 | 本体の jar、ソースの jar（`withSourcesJar`）、Javadoc の jar（`withJavadocJar`）、testFixtures の jar（`assemble` に含める）。実行可能 JAR は作らない |
 
 基盤は座標 `cherry.filespace:java-file-space-manager` で依存し、`settings.gradle.kts` の `includeBuild("vendor/java-file-space-manager")` で、submodule のビルドの成果物に置き換える。
@@ -550,7 +550,7 @@ cherry.cli.core.runner.SubCommandRunnerConfiguration
 ### 10.1 ビルド
 
 - 別の Gradle のビルド（自前の Gradle Wrapper）。`settings.gradle.kts` は `rootProject.name = "cli-sample"`、`includeBuild("../..")`（ルートが取り込む基盤も入れ子の複合ビルドとして取り込まれる）。
-- 座標 `group = "cherry.cli.example"`、`version = "0.0.0"`。プラグインは `java`・`org.springframework.boot` 4.2.0・Error Prone・Spotless・JaCoCo（計測は `cherry.cli.example.*`）。検査は、コンパイル・Error Prone・NullAway・Spotless・JaCoCo がルートと同じ。Javadoc の検査と、ソース・Javadoc の jar はない。
+- 座標 `group = "cherry.cli.example"`、`version = "0.0.0"`。プラグインは `java`・`org.springframework.boot` 4.2.1・Error Prone・Spotless・JaCoCo（計測は `cherry.cli.example.*`）。検査は、コンパイル・Error Prone・NullAway・Spotless・JaCoCo がルートと同じ。Javadoc の検査と、ソース・Javadoc の jar はない。
 - 依存：`implementation(platform(SpringBootPlugin.BOM_COORDINATES))`、`implementation("cherry.cli:java-cli-etude")`、テストに `spring-boot-starter-test`・`testFixtures("cherry.cli:java-cli-etude")`・`testFixtures("cherry.filespace:java-file-space-manager")`・`junit-platform-launcher`。
 - 実行可能 JAR は `build/libs/cli-sample.jar`（plain の jar は作らない）。
 

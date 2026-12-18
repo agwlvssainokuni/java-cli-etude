@@ -9,7 +9,7 @@ CLI の仕組み（`cherry.cli:java-cli-etude`）を使うアプリケーショ�
 
 ## 前提と構成
 
-- Java 25（ツールチェーン）、Spring Boot 4.2.0。
+- Java 25（ツールチェーン）、Spring Boot 4.2.1。
 - このディレクトリは、仕組みとは別の Gradle のビルドです。自前の Gradle Wrapper を持ち、仕組みは複合ビルド（`includeBuild("../..")`）で取り込みます。仕組みが取り込む基盤（`vendor/java-file-space-manager`）も、入れ子の複合ビルドとして一緒に取り込まれます。
 
 ```kotlin

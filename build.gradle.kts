@@ -23,7 +23,7 @@ import java.util.concurrent.Callable
 plugins {
     `java-library`
     `java-test-fixtures`
-    id("org.springframework.boot") version "4.2.0" apply false
+    id("org.springframework.boot") version "4.2.1" apply false
     id("net.ltgt.errorprone") version "5.2.0"
     id("com.diffplug.spotless") version "8.12.0"
     jacoco
@@ -61,7 +61,7 @@ dependencies {
     // ArchUnit は testFixtures（利用側に配るルール）でのみ使い、本体の実行時の依存には入れない。
     testFixturesApi("com.tngtech.archunit:archunit-junit5:1.5.1")
 
-    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.google.errorprone:error_prone_core:2.54.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")

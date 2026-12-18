@@ -21,7 +21,7 @@ import java.util.concurrent.Callable
 // CLI の仕組み（cherry.cli:java-cli-etude）を使うアプリケーションの事例。実行可能 JAR を作る。
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("net.ltgt.errorprone") version "5.2.0"
     id("com.diffplug.spotless") version "8.12.0"
     jacoco
@@ -48,7 +48,7 @@ dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation("cherry.cli:java-cli-etude")
 
-    errorprone("com.google.errorprone:error_prone_core:2.53.0")
+    errorprone("com.google.errorprone:error_prone_core:2.54.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
