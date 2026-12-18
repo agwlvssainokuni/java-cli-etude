@@ -20,3 +20,12 @@ rootProject.name = "cli-sample"
 // 依存は座標 cherry.cli:java-cli-etude で書き、Gradle がこのビルドの成果物に置き換える。
 // ルートのビルドが取り込む基盤（vendor/java-file-space-manager）も、入れ子の複合ビルドとして一緒に取り込まれる。
 includeBuild("../..")
+
+// 依存とプラグインの版は、ルートのバージョンカタログ（gradle/libs.versions.toml）を共有する。
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("libs") {
+            from(files("../../gradle/libs.versions.toml"))
+        }
+    }
+}

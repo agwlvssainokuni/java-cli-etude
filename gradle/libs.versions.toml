@@ -1,0 +1,27 @@
+# 依存とプラグインの版（バージョンカタログ）。ルートのビルドと事例（examples/cli-sample）のビルドで共有する。
+# 事例のビルドは settings.gradle.kts で、このファイルを libs として読み込む。
+# 版のない依存は、Spring Boot の BOM か複合ビルド（基盤）が版を決める。
+
+[versions]
+spring-boot = "4.2.1"
+errorprone-plugin = "5.2.0"
+spotless = "8.12.0"
+errorprone = "2.54.0"
+nullaway = "0.14.4"
+archunit = "1.5.1"
+jacoco = "0.8.16"
+
+[libraries]
+spring-boot-starter = { module = "org.springframework.boot:spring-boot-starter" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+file-space-manager = { module = "cherry.filespace:java-file-space-manager" }
+cli-etude = { module = "cherry.cli:java-cli-etude" }
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+errorprone = { id = "net.ltgt.errorprone", version.ref = "errorprone-plugin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

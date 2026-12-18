@@ -57,6 +57,7 @@
 java-cli-etude/
   settings.gradle.kts          ルートのビルド（仕組み）。includeBuild("vendor/java-file-space-manager")
   build.gradle.kts
+  gradle/libs.versions.toml    依存とプラグインの版（バージョンカタログ。事例のビルドと共有）
   src/main/java                cherry.cli.core とサブパッケージ
   src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
   src/testFixtures/java        cherry.cli.core.archunit・cherry.cli.core.testing
@@ -75,10 +76,12 @@ java-cli-etude/
 | Java | ツールチェーン 25 |
 | プラグイン | `java-library`、`java-test-fixtures`、`org.springframework.boot` 4.2.1（`apply false`。BOM の座標 `SpringBootPlugin.BOM_COORDINATES` を使うためだけ）、`net.ltgt.errorprone` 5.2.0、`com.diffplug.spotless` 8.12.0、`jacoco` |
 | 依存（`api`） | `platform(SpringBootPlugin.BOM_COORDINATES)`、`org.springframework.boot:spring-boot-starter`、`cherry.filespace:java-file-space-manager` |
-| 依存（`testFixturesApi`） | `com.tngtech.archunit:archunit-junit5:1.5.1` |
+| 依存（`testFixturesApi`） | `com.tngtech.archunit:archunit-junit5` 1.5.1 |
 | 依存（テスト） | `spring-boot-starter-test`、`testFixtures("cherry.filespace:java-file-space-manager")`、`junit-platform-launcher`（実行時） |
-| Error Prone | `error_prone_core:2.54.0`、`nullaway:0.14.4` |
+| Error Prone | `error_prone_core` 2.54.0、`nullaway` 0.14.4 |
 | 配布物 | 本体の jar、ソースの jar（`withSourcesJar`）、Javadoc の jar（`withJavadocJar`）、testFixtures の jar（`assemble` に含める）。実行可能 JAR は作らない |
+
+版はバージョンカタログ（`gradle/libs.versions.toml`）に書き、ビルドスクリプトは `libs.*` で参照する（版を持つのはプラグイン・ArchUnit・Error Prone・NullAway・JaCoCo。ほかのライブラリの版は Spring Boot の BOM か複合ビルドが決める）。
 
 基盤は座標 `cherry.filespace:java-file-space-manager` で依存し、`settings.gradle.kts` の `includeBuild("vendor/java-file-space-manager")` で、submodule のビルドの成果物に置き換える。
 
@@ -549,7 +552,7 @@ cherry.cli.core.runner.SubCommandRunnerConfiguration
 
 ### 10.1 ビルド
 
-- 別の Gradle のビルド（自前の Gradle Wrapper）。`settings.gradle.kts` は `rootProject.name = "cli-sample"`、`includeBuild("../..")`（ルートが取り込む基盤も入れ子の複合ビルドとして取り込まれる）。
+- 別の Gradle のビルド（自前の Gradle Wrapper）。`settings.gradle.kts` は `rootProject.name = "cli-sample"`、`includeBuild("../..")`（ルートが取り込む基盤も入れ子の複合ビルドとして取り込まれる）。版はルートのバージョンカタログ（`../../gradle/libs.versions.toml`）を `libs` として読み込んで共有する。
 - 座標 `group = "cherry.cli.example"`、`version = "0.0.0"`。プラグインは `java`・`org.springframework.boot` 4.2.1・Error Prone・Spotless・JaCoCo（計測は `cherry.cli.example.*`）。検査は、コンパイル・Error Prone・NullAway・Spotless・JaCoCo がルートと同じ。Javadoc の検査と、ソース・Javadoc の jar はない。
 - 依存：`implementation(platform(SpringBootPlugin.BOM_COORDINATES))`、`implementation("cherry.cli:java-cli-etude")`、テストに `spring-boot-starter-test`・`testFixtures("cherry.cli:java-cli-etude")`・`testFixtures("cherry.filespace:java-file-space-manager")`・`junit-platform-launcher`。
 - 実行可能 JAR は `build/libs/cli-sample.jar`（plain の jar は作らない）。

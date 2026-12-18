@@ -21,9 +21,9 @@ import java.util.concurrent.Callable
 // CLI の仕組み（cherry.cli:java-cli-etude）を使うアプリケーションの事例。実行可能 JAR を作る。
 plugins {
     java
-    id("org.springframework.boot") version "4.2.1"
-    id("net.ltgt.errorprone") version "5.2.0"
-    id("com.diffplug.spotless") version "8.12.0"
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.errorprone)
+    alias(libs.plugins.spotless)
     jacoco
 }
 
@@ -40,21 +40,22 @@ repositories {
     mavenCentral()
 }
 
-// 依存の版は Spring Boot の BOM（Gradle の platform）でそろえる。
+// 依存とプラグインの版は、ルートのバージョンカタログ（../../gradle/libs.versions.toml）に書く。
+// ライブラリの版は Spring Boot の BOM（Gradle の platform）でそろえる。
 // 仕組みは座標 cherry.cli:java-cli-etude で書き、settings.gradle.kts の includeBuild で置き換える
 // （Spring Boot と基盤は、仕組みが api で渡す）。
 // 仕組みと基盤の ArchUnit のルールは、それぞれの testFixtures から取り込む。
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
-    implementation("cherry.cli:java-cli-etude")
+    implementation(libs.cli.etude)
 
-    errorprone("com.google.errorprone:error_prone_core:2.54.0")
-    errorprone("com.uber.nullaway:nullaway:0.14.4")
+    errorprone(libs.errorprone.core)
+    errorprone(libs.nullaway)
 
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation(testFixtures("cherry.cli:java-cli-etude"))
-    testImplementation(testFixtures("cherry.filespace:java-file-space-manager"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(testFixtures(libs.cli.etude))
+    testImplementation(testFixtures(libs.file.space.manager))
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 // NullAway の設定（Error Prone の引数の列）。基盤と同じ値を使う。
@@ -77,7 +78,7 @@ tasks.test {
 
 // カバレッジの計測。Gradle の既定の版は Java 25 のクラスファイルに対応しない恐れがあるので、版を固定する。
 jacoco {
-    toolVersion = "0.8.16"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 // カバレッジの報告。対象は事例の本体（main）のクラスだけ（既定）、形式は HTML と XML。

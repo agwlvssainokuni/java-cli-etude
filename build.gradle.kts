@@ -23,9 +23,9 @@ import java.util.concurrent.Callable
 plugins {
     `java-library`
     `java-test-fixtures`
-    id("org.springframework.boot") version "4.2.1" apply false
-    id("net.ltgt.errorprone") version "5.2.0"
-    id("com.diffplug.spotless") version "8.12.0"
+    alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.errorprone)
+    alias(libs.plugins.spotless)
     jacoco
 }
 
@@ -50,23 +50,24 @@ repositories {
     mavenCentral()
 }
 
-// 依存の版は Spring Boot の BOM（Gradle の platform）でそろえ、利用側にも同じ BOM を渡す。
+// 依存とプラグインの版はバージョンカタログ（gradle/libs.versions.toml）に書く。
+// ライブラリの版は Spring Boot の BOM（Gradle の platform）でそろえ、利用側にも同じ BOM を渡す。
 // Spring Boot と基盤の型を公開の API（CliLauncher・CommandContext など）で使うので、api で利用側にも渡す。
 // Web は使わないので spring-boot-starter だけを入れる。
 dependencies {
     api(platform(SpringBootPlugin.BOM_COORDINATES))
-    api("org.springframework.boot:spring-boot-starter")
-    api("cherry.filespace:java-file-space-manager")
+    api(libs.spring.boot.starter)
+    api(libs.file.space.manager)
 
     // ArchUnit は testFixtures（利用側に配るルール）でのみ使い、本体の実行時の依存には入れない。
-    testFixturesApi("com.tngtech.archunit:archunit-junit5:1.5.1")
+    testFixturesApi(libs.archunit.junit5)
 
-    errorprone("com.google.errorprone:error_prone_core:2.54.0")
-    errorprone("com.uber.nullaway:nullaway:0.14.4")
+    errorprone(libs.errorprone.core)
+    errorprone(libs.nullaway)
 
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation(testFixtures("cherry.filespace:java-file-space-manager"))
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(testFixtures(libs.file.space.manager))
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 // NullAway の設定（Error Prone の引数の列）。基盤と同じ値を使う。
@@ -89,7 +90,7 @@ tasks.test {
 
 // カバレッジの計測。Gradle の既定の版は Java 25 のクラスファイルに対応しない恐れがあるので、版を固定する。
 jacoco {
-    toolVersion = "0.8.16"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 // カバレッジの報告。対象は本体（main）のクラスだけ（既定）、形式は HTML と XML。
